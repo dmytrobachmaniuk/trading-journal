@@ -1,0 +1,13 @@
+{
+  "name": "journalfx",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "emu": "firebase emulators:start --project demo-journalfx --only auth,firestore,hosting",
+    "seed": "node tools/seed.mjs"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.0.0"
+  }
+}
