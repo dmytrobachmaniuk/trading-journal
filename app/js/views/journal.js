@@ -1,80 +1,129 @@
-import { h, select, monthLabel, range, pct, rr, money, tone, RESULT, DIR } from "../ui.js";
-import { filterTrades, periodRange, byMonth, byKey, stats } from "../calc.js";
+import { h, icon, fbSelect, monthLabel, range, dayMon, daysLabel, pct, rr, rrFixed, money, tone, RESULT, DIR } from "../ui.js";
+import { filterTrades, periodRange, byMonth, byKey, stats, balance } from "../calc.js";
 
-const PERIODS = [["all", "All"], ["week", "This week"], ["month", "This month"], ["quarter", "This quarter"], ["custom", "Range"]];
+const PERIODS = [["all", "All time"], ["week", "This week"], ["month", "This month"], ["quarter", "This quarter"], ["custom", "Custom range"]];
+const wideMQ = matchMedia("(min-width: 1200px)"); // the 11-column table needs the full 1000 px container
+let lastCtx = null;
+wideMQ.addEventListener("change", () => { if (lastCtx && !location.hash.startsWith("#/trade")) lastCtx.refresh(); });
+export const isWide = () => wideMQ.matches;
 
 export function currentFilter(ui) {
   const r = ui.period === "custom" ? { from: ui.from, to: ui.to } : periodRange(ui.period);
   return { ...r, accountId: ui.accountId, pair: ui.pair, dir: ui.dir, result: ui.result };
 }
 
-// period + account (+ trade fields when full) filter bar shared with the dashboard
-export function filterBar(ctx, { full = true } = {}) {
+// period + account (+ pair, direction, result when full) — one row of quiet text controls
+export function filterBar(ctx, { full = true, style = "margin: 12px -10px 0" } = {}) {
   const ui = ctx.ui, set = (k, v) => { ui[k] = v; ctx.refresh(); };
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
-  const pairs = ctx.lists.pairs.filter(p => !p.hidden).map(p => p.name);
-  return h("div", { class: "toolbar" },
-    h("div", { class: "seg" }, PERIODS.map(([k, label]) => h("button", { class: ui.period === k ? "on" : "", onclick: () => set("period", k) }, label))),
+  const pairs = [...new Set([...ctx.lists.pairs.filter(p => !p.hidden).map(p => p.name), ...ctx.trades.map(t => t.pair).filter(Boolean)])];
+  const nMore = [ui.pair, ui.dir, ui.result].filter(Boolean).length;
+  return h("div", { class: "filterbar", role: "toolbar", "aria-label": "Filters", style },
+    fbSelect({ value: ui.period, options: PERIODS, onchange: v => set("period", v), set: true }),
     ui.period === "custom" && [
-      h("input", { type: "date", value: ui.from, onchange: e => set("from", e.target.value) }),
-      h("input", { type: "date", value: ui.to, onchange: e => set("to", e.target.value) })],
-    select(ui.accountId, [["", "All accounts"], ...accs.map(a => [a.id, a.name]), ["none", "No account"]], v => set("accountId", v)),
+      h("label", { class: "fb" }, h("span", { class: "fb__key" }, "From"), h("input", { type: "date", value: ui.from, onchange: e => set("from", e.target.value) })),
+      h("label", { class: "fb" }, h("span", { class: "fb__key" }, "To"), h("input", { type: "date", value: ui.to, onchange: e => set("to", e.target.value) }))],
+    fbSelect({ value: ui.accountId, options: [["", "All accounts"], ...accs.map(a => [a.id, a.name]), ["none", "No account"]], onchange: v => set("accountId", v), set: true }),
     full && [
-      select(ui.pair, [["", "All pairs"], ...pairs.map(p => [p, p])], v => set("pair", v)),
-      select(ui.dir, [["", "Long & Short"], ["long", "Long"], ["short", "Short"]], v => set("dir", v)),
-      select(ui.result, [["", "All results"], ["win", "Win"], ["lose", "Lose"], ["be", "BE"]], v => set("result", v))]);
-}
-
-function tile(t, ctx) {
-  const acc = t.accountId && ctx.accounts[t.accountId];
-  return h("a", { class: "tile " + t.result, href: "#/trade/" + t.id },
-    h("span", { class: "no num" }, t.n),
-    h("span", { class: "main" },
-      h("span", { class: "title" }, t.pair || "No pair", h("span", { class: "dir " + t.dir }, DIR[t.dir])),
-      h("span", { class: "meta num" }, [range(t.open, t.close), acc ? acc.name : null, t.tf].filter(Boolean).join("  ·  "))),
-    h("span", { class: "res" }, h("span", { class: "pill " + t.result }, RESULT[t.result])),
-    h("span", { class: "pnl num" }, h("b", { class: tone(t.profitPct) }, pct(t.profitPct)), h("small", null, rr(t.rr) + " · " + t.risk + "%")));
-}
-
-function groupBlock(ctx, key, title, g) {
-  const closed = ctx.ui.closed[key];
-  const el = h("section", { class: "month" + (closed ? " closed" : "") },
-    h("div", { class: "month-head", onclick: () => { ctx.ui.closed[key] = !ctx.ui.closed[key]; el.classList.toggle("closed"); } },
-      h("span", { class: "caret" }, "▼"), h("h2", null, title),
-      h("span", { class: "muted num" }, g.count + (g.count === 1 ? " trade" : " trades")),
+      h("span", { class: "filterbar__sep", "aria-hidden": "true" }),
+      h("button", { class: "fb fb--filters", "aria-expanded": String(ui.moreFilters), onclick: () => set("moreFilters", !ui.moreFilters) },
+        icon("filter", "i--16"), "Filters", nMore ? h("span", { class: "fb__count" }, nMore) : null),
+      h("div", { class: "filters-more" + (ui.moreFilters ? " is-open" : "") },
+        fbSelect({ key: "Pair", value: ui.pair, options: [["", "Any"], ...pairs.map(p => [p, p])], onchange: v => set("pair", v) }),
+        fbSelect({ key: "Direction", value: ui.dir, options: [["", "Any"], ["long", "Long"], ["short", "Short"]], onchange: v => set("dir", v) }),
+        fbSelect({ key: "Result", value: ui.result, options: [["", "Any"], ["win", "Win"], ["lose", "Lose"], ["be", "BE"]], onchange: v => set("result", v) })),
       h("span", { class: "spacer" }),
-      h("span", { class: "pill num " + tone(g.sumPct) }, pct(g.sumPct))),
-    h("div", { class: "tiles" }, [...g.trades].sort((a, b) => b.n - a.n).map(t => tile(t, ctx))),
-    h("div", { class: "month-foot num" },
-      h("span", { class: "pill tag" }, "Avg RR " + g.avgRR.toFixed(2)),
-      h("span", { class: "pill tag" }, "Avg risk " + +g.avgRisk.toFixed(2) + "%"),
-      h("span", { class: "pill tag" }, `${g.wins}W · ${g.losses}L`),
-      g.sumMoney ? h("span", { class: "pill " + tone(g.sumMoney) }, money(g.sumMoney, true)) : null));
-  return el;
+      fbSelect({ key: "Group", value: ui.group, options: [["month", "Month"], ["account", "Account"]], onchange: v => set("group", v), set: false })]);
+}
+
+function rowWide(t) {
+  const shots = Object.values(t.shots || {}).filter(Boolean).length;
+  return h("a", { class: "trow trow--wide", href: "#/trade/" + t.id },
+    h("span", { class: "trow__num" }, t.n),
+    h("span", { class: "trow__pair" }, t.pair || "—"),
+    h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir]),
+    h("span", { class: "res" }, h("span", { class: "dot dot--" + (t.result === "lose" ? "loss" : t.result) }), RESULT[t.result]),
+    h("span", { class: "num cell-r" }, rrFixed(t.rr)),
+    h("span", { class: "num cell-r c-2" }, +t.risk.toFixed(2) + "%"),
+    h("span", { class: "c-2" }, t.tf || "—"),
+    h("span", { class: "t-small c-3 num" }, range(t.open, t.close) + " · " + (t.days ? t.days + " d" : "same day")),
+    h("span", { class: "shots-n" }, shots ? [icon("image", "i--16"), h("span", { class: "t-small num" }, shots)] : null),
+    h("span", { class: "trow__profit cell-r " + tone(t.profitPct) }, pct(t.profitPct)),
+    h("span", { class: "num cell-r c-2" }, t.accountId ? money(t.profitMoney, true) : "—"));
+}
+
+function rowNarrow(t) {
+  return h("a", { class: "trow", href: "#/trade/" + t.id },
+    h("span", { class: "trow__num" }, t.n),
+    h("span", { class: "trow__main" },
+      h("span", { class: "trow__line" }, h("span", { class: "trow__pair" }, t.pair || "—"), h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir])),
+      h("span", { class: "trow__meta" }, [dayMon(t.close || t.open), t.tf, daysLabel(t.days)].filter(Boolean).join(" · "))),
+    h("span", { class: "trow__out" },
+      h("span", { class: "trow__profit " + tone(t.profitPct) }, pct(t.profitPct)),
+      h("span", { class: "trow__rr" }, t.result === "be" && !t.rr ? "BE" : rr(t.rr))));
+}
+
+const THEAD = () => h("div", { class: "thead", "aria-hidden": "true" }, h("span", null, "#"), h("span", null, "Pair"), h("span", null, "Direction"), h("span", null, "Result"),
+  h("span", { class: "cell-r" }, "RR"), h("span", { class: "cell-r" }, "Risk"), h("span", null, "TF"), h("span", null, "Dates"), h("span", null, "Shots"),
+  h("span", { class: "cell-r" }, "Profit"), h("span", { class: "cell-r" }, "$"));
+
+// a group the user never toggled follows its default (only the newest month starts open);
+// a closed group renders only its header until opened
+function group(ctx, key, title, g, openByDefault, wide) {
+  const ui = ctx.ui;
+  const open = key in ui.closed ? !ui.closed[key] : openByDefault;
+  const listId = "g-" + key.replace(/[^\w-]/g, "");
+  const list = h("div", { class: "list", id: listId, hidden: !open });
+  const fill = () => list.replaceChildren(wide ? THEAD() : "", ...[...g.trades].sort((a, b) => b.n - a.n).map(wide ? rowWide : rowNarrow));
+  if (open) fill();
+  const sec = h("section", { class: "month" + (open ? " month--open" : "") },
+    h("button", { class: "month__head", "aria-expanded": String(open), "aria-controls": listId, onclick: e => {
+      const opening = list.hidden;
+      ui.closed[key] = !opening;
+      if (opening && !list.childElementCount) fill();
+      list.hidden = !opening; sec.classList.toggle("month--open", opening); e.currentTarget.setAttribute("aria-expanded", String(opening));
+    } },
+      icon("chev-r", "i--16 month__chev"),
+      h("span", { class: "month__name" }, title),
+      h("span", { class: "month__count" }, g.count + (g.count === 1 ? " trade" : " trades")),
+      wide && h("span", { class: "month__wlb" }, `W ${g.wins} · L ${g.losses} · BE ${g.count - g.wins - g.losses}`),
+      h("span", { class: "month__total " + tone(g.sumPct) }, pct(g.sumPct))),
+    list);
+  return sec;
 }
 
 export function render(ctx) {
-  const list = filterTrades(ctx.rich, currentFilter(ctx.ui));
-  const ui = ctx.ui;
-  let body;
-  if (!ctx.rich.length) body = h("div", { class: "empty" }, "No trades yet. Add your first one, or import your Notion journal in Settings.");
-  else if (!list.length) body = h("div", { class: "empty" }, "No trades match these filters.");
-  else if (ui.group === "account") body = byKey(list, t => t.accountId || "").map(g =>
-    groupBlock(ctx, "a:" + g.key, ctx.accounts[g.key]?.name || "No account", g));
-  else body = byMonth(list).map(g => groupBlock(ctx, g.key, monthLabel(g.key), g));
+  lastCtx = ctx;
+  const ui = ctx.ui, wide = wideMQ.matches;
+  const list = filterTrades(ctx.rich, currentFilter(ui));
   const st = stats(list);
+  const accList = Object.values(ctx.accounts);
+  const acc = ui.accountId && ui.accountId !== "none" ? ctx.accounts[ui.accountId] : accList.length === 1 ? accList[0] : null;
+  let body;
+  if (!ctx.rich.length) body = h("div", { class: "empty", style: "padding-top: 72px" },
+    h("span", { class: "empty__icon" }, icon("journal", "i--24")), h("h2", { class: "empty__title" }, "Your first trade goes here"),
+    h("p", { class: "empty__text" }, "Log it right after you close it. Pair, result, RR — the rest can wait."),
+    h("a", { class: "btn btn--primary btn--lg", href: "#/trade/new" }, icon("plus"), "New trade"));
+  else if (!list.length) body = h("div", { class: "empty", style: "padding-top: 32px" },
+    h("h2", { class: "empty__title" }, "No trades match"), h("p", { class: "empty__text" }, "Change or reset the filters."),
+    h("button", { class: "btn btn--secondary", onclick: () => { Object.assign(ui, { period: "all", accountId: "", pair: "", dir: "", result: "" }); ctx.refresh(); } }, "Reset filters"));
+  else body = [
+    h("section", { class: "summary" },
+      h("div", { class: "summary__main" }, h("span", { class: "t-label" }, `Net · ${st.count} trade${st.count === 1 ? "" : "s"}`),
+        h("div", { class: "hstack", style: "gap: 14px; align-items: baseline; flex-wrap: wrap" },
+          h("span", { class: "t-hero " + tone(st.netPct) }, pct(st.netPct)),
+          st.netMoney ? h("span", { class: "t-sub c-2 num" }, money(st.netMoney, true)) : null)),
+      h("div", { class: "summary__stats" },
+        h("div", { class: "stat" }, h("span", { class: "stat__v" }, Math.round(st.winRatio * 100) + "%"), h("span", { class: "stat__k" }, "Win ratio")),
+        h("div", { class: "stat" }, h("span", { class: "stat__v wlb" },
+          h("span", null, h("span", { class: "wlb__k" }, "W"), st.wins), h("span", null, h("span", { class: "wlb__k" }, "L"), st.losses), h("span", null, h("span", { class: "wlb__k" }, "BE"), st.be)),
+          h("span", { class: "stat__k" }, "Results")),
+        wide && h("div", { class: "stat" }, h("span", { class: "stat__v" }, st.avgWinRR.toFixed(2) + " R"), h("span", { class: "stat__k" }, "Avg win")),
+        acc && wide && h("div", { class: "stat" }, h("span", { class: "stat__v" }, money(balance(acc, ctx.rich))), h("span", { class: "stat__k" }, "Balance")))),
+    h("div", { class: "months" }, ui.group === "account"
+      ? byKey(list, t => t.accountId || "").map(g => group(ctx, "a:" + g.key, ctx.accounts[g.key]?.name || "No account", g, true, wide))
+      : byMonth(list).map((g, i) => group(ctx, g.key, monthLabel(g.key), g, i === 0, wide)))];
   return h("div", null,
-    h("div", { class: "page-head" },
-      h("div", null, h("h1", null, "Journal"), h("div", { class: "sub" }, `${list.length} of ${ctx.rich.length} trades`)),
-      h("div", { class: "seg" },
-        h("button", { class: ui.group === "month" ? "on" : "", onclick: () => { ui.group = "month"; ctx.refresh(); } }, "By month"),
-        h("button", { class: ui.group === "account" ? "on" : "", onclick: () => { ui.group = "account"; ctx.refresh(); } }, "By account"))),
-    filterBar(ctx),
-    list.length ? h("div", { class: "hero-strip num" },
-      h("div", { class: "stat" }, h("span", null, "Net"), h("b", { class: tone(st.netPct) }, pct(st.netPct))),
-      h("div", { class: "stat" }, h("span", null, "Win ratio"), h("b", null, Math.round(st.winRatio * 100) + "%")),
-      h("div", { class: "stat" }, h("span", null, "Trades"), h("b", null, st.count)),
-      h("div", { class: "stat" }, h("span", null, "W · L · BE"), h("b", null, `${st.wins} · ${st.losses} · ${st.be}`))) : null,
-    body,
-    h("a", { class: "btn primary fab", href: "#/trade/new", "aria-label": "New trade" }, h("span", { class: "plus" }, "+"), h("span", { class: "label" }, "New trade")));
+    h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Journal")),
+    filterBar(ctx), body);
 }

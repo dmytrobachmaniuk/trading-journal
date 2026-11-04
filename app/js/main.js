@@ -11,9 +11,11 @@ const root = document.getElementById("root");
 // app context handed to every view
 const ctx = {
   user: null, accounts: {}, trades: [], lists: null, rich: [],
-  ui: { period: "all", from: "", to: "", accountId: "", pair: "", dir: "", result: "", group: "month", closed: {} },
+  ui: { period: "all", from: "", to: "", accountId: "", pair: "", dir: "", result: "", group: "month", closed: {}, moreFilters: false },
   go: hash => { location.hash = hash; },
   refresh: () => render(),
+  signOut: () => signOut(),
+  setTheme,
 };
 
 const ROUTES = [
@@ -25,61 +27,69 @@ const ROUTES = [
   [/^#\/settings$/, () => settings, () => ({})],
   [/.*/, () => journal, () => ({})],
 ];
-const section = hash => hash.startsWith("#/stats") ? "stats" : hash.startsWith("#/accounts") ? "accounts" : hash.startsWith("#/settings") ? "settings" : "journal";
+const section = hash => hash.startsWith("#/stats") ? "stats" : hash.startsWith("#/accounts") ? "accounts" : hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/trade") ? "trade" : "journal";
 
-let shell, main, current;
-function buildShell() {
-  const nav = (name, label, hash) => h("a", { class: "nav", href: hash, "data-sec": name }, icon(name), h("span", null, label));
-  main = h("main");
-  shell = h("div", { class: "shell" },
-    h("aside", { class: "side" },
-      h("div", { class: "brand" }, h("span", { class: "blob" }), "Space"),
-      nav("journal", "Journal", "#/journal"), nav("stats", "Dashboard", "#/stats"),
-      nav("accounts", "Accounts", "#/accounts"), nav("settings", "Settings", "#/settings"),
-      h("div", { class: "side-foot" },
-        h("button", { class: "nav", onclick: toggleTheme }, icon("theme"), h("span", null, "Theme")),
-        h("button", { class: "nav", onclick: () => signOut() }, icon("out"), h("span", null, "Sign out")))),
-    main);
-  root.replaceChildren(shell);
+// Light / Dark / System; System leaves the attribute off and follows the OS
+function setTheme(t) {
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  try { t === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", t); } catch {}
+  render();
 }
 
-function toggleTheme() {
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
-  const next = cur === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("theme", next); } catch {}
-  render();
+let shell, main, current, banner;
+function buildShell() {
+  const sn = (sec, label, hash, ic) => h("a", { class: "sn", href: hash, "data-sec": sec }, icon(ic), label);
+  const bb = (sec, label, hash, ic) => h("a", { class: "bb", href: hash, "data-sec": sec }, icon(ic), label);
+  main = h("main", { class: "shell__main" });
+  banner = h("div", { class: "banner banner--warn", hidden: navigator.onLine, style: "margin-bottom: 16px" }, icon("cloud-off", "i--16"), h("span", null, "Offline · changes are kept and will sync"));
+  shell = h("div", { class: "shell" },
+    h("nav", { class: "sidenav", "aria-label": "Main" },
+      h("div", { class: "sidenav__brand" }, h("span", { style: "color: var(--accent); display: inline-flex" }, icon("orbit", "i--24")), "Space"),
+      h("a", { class: "btn btn--primary btn--block", href: "#/trade/new", style: "margin-bottom: 12px" }, icon("plus"), "New trade", h("span", { class: "kbd" }, "N")),
+      sn("journal", "Journal", "#/journal", "journal"), sn("stats", "Dashboard", "#/stats", "dash"),
+      sn("accounts", "Accounts", "#/accounts", "wallet"), sn("settings", "Settings", "#/settings", "settings")),
+    h("div", { style: "flex: 1; min-width: 0" }, main),
+    h("nav", { class: "bottombar", "aria-label": "Main" },
+      bb("journal", "Journal", "#/journal", "journal"), bb("stats", "Dashboard", "#/stats", "dash"),
+      h("a", { class: "bb__new", href: "#/trade/new", "aria-label": "New trade" }, icon("plus")),
+      bb("accounts", "Accounts", "#/accounts", "wallet"), bb("settings", "Settings", "#/settings", "settings")));
+  root.replaceChildren(shell);
 }
 
 function render(fromData = false) {
   if (!ctx.user || !ctx.lists) return;
   if (!shell) buildShell();
   const hash = location.hash || "#/journal";
-  for (const a of shell.querySelectorAll(".nav[data-sec]")) a.classList.toggle("on", a.dataset.sec === section(hash));
+  const sec = section(hash);
+  for (const a of shell.querySelectorAll("[data-sec]")) {
+    if (a.dataset.sec === sec) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
   const [re, view, params] = ROUTES.find(([re]) => re.test(hash));
   const v = view(), p = params(hash.match(re));
   // forms keep their in-progress edits when data arrives from the server
-  if (fromData && current?.view === v && (v.keepOnData === true || v.keepOnData?.())) return;
+  if (fromData && current?.view === v && current.hash === hash && (v.keepOnData === true || v.keepOnData?.())) return;
   current = { view: v, hash };
-  main.replaceChildren(v.render(ctx, p));
+  main.replaceChildren(h("div", { class: "container" }, banner, v.render(ctx, p)));
   if (!fromData) scrollTo(0, 0);
 }
 
-function showLogin(msg) {
+function showSignIn(msg) {
   shell = null;
-  root.replaceChildren(h("div", { class: "login" }, h("div", { class: "card" },
-    h("span", { class: "blob" }), h("h1", null, "Space"),
-    h("p", { class: "muted", style: "margin:0 0 12px" }, "Every trade, one calm place."),
-    h("button", { class: "btn primary", onclick: () => signIn().catch(e => showLogin("Sign-in failed (" + e.code + ")")) }, "Sign in with Google"),
-    msg && h("p", { class: "err" }, msg),
-    LOCAL && h("p", { class: "muted", style: "font-size:12px;margin-top:16px" }, "Local emulator mode"))));
+  root.replaceChildren(h("div", { class: "signin" }, h("div", { class: "signin__box" },
+    h("span", { class: "signin__mark" }, icon("orbit")),
+    h("h1", { style: "margin: 8px 0 0; font-size: 36px; line-height: 40px; font-weight: 800; letter-spacing: -0.02em" }, "Space"),
+    h("p", { style: "margin: 0 0 16px; font-size: 17px; line-height: 25px; color: var(--text-2)" }, "Your trading journal. Log a trade in seconds, see the month at a glance."),
+    h("button", { class: "btn btn--secondary btn--lg btn--block", style: "gap: 12px", onclick: () => signIn().catch(e => showSignIn("Sign-in failed (" + e.code + ")")) },
+      h("span", { class: "signin__g", "aria-hidden": "true" }, "G"), "Sign in with Google"),
+    msg ? h("p", { class: "field__hint field__hint--warn", style: "margin: 0" }, msg) : h("p", { class: "t-small c-3", style: "margin: 0" }, "Works offline after the first sign-in."),
+    LOCAL && h("p", { class: "t-small c-3", style: "margin: 0" }, "Local emulator mode"))));
 }
 
 let unsub = null;
 watchAuth(user => {
   unsub?.(); unsub = null; ctx.user = user;
-  if (!user) return showLogin();
+  if (!user) return showSignIn();
   unsub = subscribe(s => {
     ctx.accounts = s.accounts; ctx.trades = s.trades; ctx.lists = s.lists;
     ctx.rich = enrich(s.trades, s.accounts);
@@ -88,4 +98,11 @@ watchAuth(user => {
 });
 addEventListener("hashchange", () => render());
 addEventListener("db-error", e => toast("Not saved: " + (e.detail?.code || "error"), "err"));
+for (const ev of ["online", "offline"]) addEventListener(ev, () => { if (banner) banner.hidden = navigator.onLine; });
+// N opens a new trade, unless typing
+addEventListener("keydown", e => {
+  if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey || !ctx.user) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.querySelector(".viewer--overlay")) return;
+  e.preventDefault(); ctx.go("#/trade/new");
+});
 if ("serviceWorker" in navigator && (!LOCAL || location.search.includes("sw=1"))) navigator.serviceWorker.register("/sw.js");

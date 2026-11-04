@@ -7,7 +7,7 @@ export function h(tag, attrs, ...kids) {
     if (k === "class") el.className = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "html") el.innerHTML = v;
-    else if (k in el && k !== "list" && k !== "type") el[k] = v;
+    else if (k in el && k !== "list" && k !== "type" && !k.startsWith("aria")) el[k] = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
@@ -16,28 +16,63 @@ export function h(tag, attrs, ...kids) {
 
 export const $ = (s, root = document) => root.querySelector(s);
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const monthLabel = key => { const [y, m] = key.split("-"); return `${MONTHS[+m - 1]} ${y}`; };
-export const dateLabel = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : "";
-export const dateShort = s => s ? `${+s.slice(8, 10)} ${MONTHS[+s.slice(5, 7) - 1]}` : "";
-export const range = (open, close) => !close || close === open ? dateLabel(open) :
-  `${dateLabel(open)} → ${close.slice(0, 4) === open.slice(0, 4) ? dateLabel(close).slice(0, 5) : dateLabel(close)}`;
+// <svg class="i"><use href="#i-name"/></svg> from the sprite in index.html
+export function icon(name, cls = "") {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "i " + cls);
+  s.setAttribute("aria-hidden", "true");
+  const u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  u.setAttribute("href", "#i-" + name);
+  s.append(u);
+  return s;
+}
 
-const trim = x => String(+x.toFixed(2));
-export const pct = (x, sign = true) => (sign && x > 0 ? "+" : "") + trim(x) + "%";
-export const rr = x => (x > 0 ? "+" : "") + trim(x) + "R";
-export const money = (x, sign = false) => (sign && x > 0 ? "+" : x < 0 ? "−" : "") + "$" + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const tone = x => x > 0 ? "pos" : x < 0 ? "neg" : "flat";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const THIS_YEAR = String(new Date().getFullYear());
+export const monthLabel = key => MONTH[+key.slice(5, 7) - 1] + (key.slice(0, 4) === THIS_YEAR ? "" : " " + key.slice(0, 4));
+export const monthShort = key => MON[+key.slice(5, 7) - 1];
+export const dayMon = s => s ? `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}` : "";
+export const fullDate = s => s ? `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : "";
+export const dateLabel = fullDate;
+// "3 → 4 Nov", "30 Oct → 2 Nov", "4 Nov"
+export function range(open, close) {
+  if (!close || close === open) return dayMon(open);
+  return open.slice(5, 7) === close.slice(5, 7) ? `${+open.slice(8, 10)} → ${dayMon(close)}` : `${dayMon(open)} → ${dayMon(close)}`;
+}
+export const daysLabel = n => n === 0 ? "same day" : n === 1 ? "1 day" : n + " days";
+
+const MINUS = "−";
+const fix = (x, d = 2) => Math.abs(x).toFixed(d);
+const sign = x => x > 0 ? "+" : x < 0 ? MINUS : "";
+export const pct = x => sign(+x.toFixed(2)) + fix(x) + "%";
+export const rr = x => sign(+x.toFixed(2)) + (Number.isInteger(+x.toFixed(2)) ? Math.abs(x) : fix(x)) + " R";
+export const rrFixed = x => sign(+x.toFixed(2)) + fix(x);
+export const money = (x, signed = false) => (signed ? sign(+x.toFixed(2)) : x < 0 ? MINUS : "") + "$" + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const tone = x => +x.toFixed(2) > 0 ? "profit" : +x.toFixed(2) < 0 ? "loss" : "be";
+export const resultTone = r => r === "win" ? "profit" : r === "lose" ? "loss" : "be";
 
 export const RESULT = { win: "Win", lose: "Lose", be: "BE" };
 export const DIR = { long: "Long", short: "Short" };
 export const STATUS = { notStarted: "Not started", ongoing: "Ongoing", live: "Live", waitingPayment: "Waiting payment", archive: "Archive" };
+export const BADGE = { notStarted: "badge--notstarted", ongoing: "badge--ongoing", live: "badge--live", waitingPayment: "badge--waiting", archive: "" };
 
-export function toast(msg, kind = "") {
-  const el = h("div", { class: "toast " + kind }, msg);
-  document.body.append(el);
-  setTimeout(() => el.classList.add("out"), 2600);
-  setTimeout(() => el.remove(), 3000);
+export function toast(msg, kind = "", action) {
+  const box = document.getElementById("toasts");
+  box.replaceChildren();
+  const el = h("div", { class: "toast" + (kind === "err" ? " toast--err" : ""), role: kind === "err" ? "alert" : "status" }, h("span", null, msg),
+    action && h("button", { class: "toast__action", onclick: () => { action.run(); el.remove(); } }, action.label));
+  box.append(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// filter-bar item: quiet text control with a native select over it
+export function fbSelect({ key, value, options, onchange, set = !!value, label }) {
+  const cur = options.find(o => o[0] === value) || options[0];
+  return h("label", { class: "fb" + (set ? " is-set" : "") },
+    key && h("span", { class: "fb__key" }, key), label || cur[1], icon("chev-d", "i--16"),
+    h("select", { "aria-label": key || label || cur[1], onchange: e => onchange(e.target.value) },
+      options.map(([v, l]) => h("option", { value: v, selected: v === value }, l))));
 }
 
 export function select(value, options, onchange, attrs = {}) {
@@ -46,28 +81,3 @@ export function select(value, options, onchange, attrs = {}) {
 }
 
 export const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-
-const ICONS = {
-  journal: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
-  stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  accounts: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/>',
-  settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-  theme: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-  hash: '<path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/>',
-  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-  trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
-  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-  ratio: '<path d="M5 19 19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
-  down: '<path d="m3 7 6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  back: '<path d="M15 18l-6-6 6-6"/>',
-  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
-};
-export function icon(name, size) {
-  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" })) s.setAttribute(k, v);
-  if (size) { s.setAttribute("width", size); s.setAttribute("height", size); }
-  s.innerHTML = ICONS[name];
-  return s;
-}
