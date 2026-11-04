@@ -1,6 +1,7 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.1.0
+- Version change: 1.1.0 → 1.1.1 (history moved once by tools/migrate-notion.mjs)
+- Previous: 1.0.0 → 1.1.0
 - Modified: Platform Constraints → visual style is now an original rounded style, no Notion look
 - Modified: Principle V → Notion import is no longer planned (owner decision 2026-11-04)
 - Previous: template → 1.0.0
@@ -58,8 +59,8 @@ The app MUST run at zero monthly cost without a payment card on file.
   from a pinned CDN URL are allowed under Principle I.
 - One feature at a time, smallest version first (YAGNI). Notion features the owner does not
   use (trading plans, notes, monthly and quarterly analysis, copy trading, 20-trades view,
-  trading style, execution) MUST NOT be rebuilt. An import from Notion is not planned; history
-  is entered in the app.
+  trading style, execution) MUST NOT be rebuilt. There is no in-app Notion import; the history
+  was moved once by `tools/migrate-notion.mjs` (2026-11-04).
 
 ## Platform Constraints
 
@@ -89,4 +90,4 @@ principles, MINOR for new principles or sections, PATCH for wording), and requir
 approval. Every feature plan MUST include a Constitution Check against Principles I–V and
 justify any exception in its Complexity Tracking table.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-11-04
+**Version**: 1.1.1 | **Ratified**: 2026-11-04 | **Last Amended**: 2026-11-04

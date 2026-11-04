@@ -47,7 +47,9 @@ and each shows the right profit in percent and money.
 
 ### User Story 2 - Bring over the Notion history (Priority: P1) — DROPPED 2026-11-04
 
-> Dropped by the owner: no Notion import. FR-008 and FR-009 are withdrawn; the importer was removed.
+> Dropped by the owner: no Notion import in the app. FR-008 and FR-009 are withdrawn; the importer was removed.
+> The history was moved once by `tools/migrate-notion.mjs` from Notion's public page data (77 trades, Funding
+> Pips 21 W / 24 L / 6 BE, +12.02%); screenshots pending.
 
 The trader runs a one-time import that copies all trades from the Notion journal (77 trades,
 February–September 2026), the Funding Pips account with its starting equity, and every trade's
