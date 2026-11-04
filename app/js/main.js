@@ -33,7 +33,7 @@ function buildShell() {
   main = h("main");
   shell = h("div", { class: "shell" },
     h("aside", { class: "side" },
-      h("div", { class: "brand" }, h("span", { class: "blob" }), "journalfx"),
+      h("div", { class: "brand" }, h("span", { class: "blob" }), "Space"),
       nav("journal", "Journal", "#/journal"), nav("stats", "Dashboard", "#/stats"),
       nav("accounts", "Accounts", "#/accounts"), nav("settings", "Settings", "#/settings"),
       h("div", { class: "side-foot" },
@@ -69,7 +69,7 @@ function render(fromData = false) {
 function showLogin(msg) {
   shell = null;
   root.replaceChildren(h("div", { class: "login" }, h("div", { class: "card" },
-    h("span", { class: "blob" }), h("h1", null, "journalfx"),
+    h("span", { class: "blob" }), h("h1", null, "Space"),
     h("p", { class: "muted", style: "margin:0 0 12px" }, "Every trade, one calm place."),
     h("button", { class: "btn primary", onclick: () => signIn().catch(e => showLogin("Sign-in failed (" + e.code + ")")) }, "Sign in with Google"),
     msg && h("p", { class: "err" }, msg),

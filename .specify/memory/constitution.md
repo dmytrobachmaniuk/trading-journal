@@ -11,7 +11,7 @@ Sync Impact Report
 - Deferred TODOs: none
 -->
 
-# journalfx Constitution
+# Space Constitution
 
 ## Core Principles
 

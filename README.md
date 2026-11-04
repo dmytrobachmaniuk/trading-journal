@@ -1,4 +1,6 @@
-# journalfx
+# Space
+
+Live: https://space-journal.web.app (also https://journalfx-bchmnk.web.app).
 
 Fast personal trading journal: Firebase free plan (Hosting, Google sign-in, Firestore with
 offline cache), plain HTML/CSS/JS, no build step. Specs live in `specs/` (Spec Kit).
@@ -22,4 +24,4 @@ Locally the data cache lives in memory (reseeding wipes the emulator); open
    create a Firestore database.
 2. Add a Web app, copy its config into `app/js/config.js`.
 3. `npx firebase login`, then `npx firebase use --add <project-id>`.
-4. `npx firebase deploy --only hosting,firestore:rules`.
+4. `npx firebase deploy --only hosting,firestore:rules` — publishes to both sites, `space-journal` and `journalfx-bchmnk`.

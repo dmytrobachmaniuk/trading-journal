@@ -55,7 +55,7 @@ function exporter(ctx) {
         for (const t of ctx.trades) for (const s of SLOTS) if (t.shots?.[s]) { const x = await getShot(t.id, s); if (x) data.shots.push(x); }
       }
       const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-      h("a", { href: url, download: `journalfx-${data.exportedAt.slice(0, 10)}.json` }).click();
+      h("a", { href: url, download: `space-${data.exportedAt.slice(0, 10)}.json` }).click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       e.target.disabled = false;
     } }, "Download JSON"));
