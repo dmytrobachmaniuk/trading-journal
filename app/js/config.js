@@ -1,7 +1,8 @@
-// Firebase web config. Replace with the real project's config before deploying (see README).
+// Firebase web config of the journalfx-bchmnk project (public by design; access is guarded by firestore.rules).
 // On localhost the app always talks to the emulators of the demo project instead.
 export const firebaseConfig = {
-  apiKey: "demo-key",
-  authDomain: "demo-journalfx.firebaseapp.com",
-  projectId: "demo-journalfx",
+  apiKey: "AIzaSyD13Ha_Zv3harFeR4kLUDZgOfNTLPjL3pE",
+  authDomain: "journalfx-bchmnk.firebaseapp.com",
+  projectId: "journalfx-bchmnk",
+  appId: "1:145625760036:web:86dca831b8c281054e33b1",
 };
