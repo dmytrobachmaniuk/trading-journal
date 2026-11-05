@@ -74,7 +74,9 @@ export function render(ctx, { id }) {
       offline: ["autosave--offline", "cloud-off", "Saved offline · will sync"], error: ["autosave--error", "alert", text || "Not saved"] };
     const [cls, ic, t] = map[kind];
     status.className = "autosave " + cls;
-    status.replaceChildren(ic ? icon(ic, "i--16") : h("span", { class: "spin" }), t);
+    // a long message shortens with an ellipsis instead of running into the arrows; the whole text is the tooltip
+    status.title = t;
+    status.replaceChildren(ic ? icon(ic, "i--16") : h("span", { class: "spin" }), h("span", { class: "autosave__text" }, t));
   }
 
   const number = () => created ? enrich([...ctx.trades.filter(x => x.id !== d.id), { ...d, rr: +d.rr || 0 }], ctx.accounts).find(x => x.id === d.id).n : null;

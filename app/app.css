@@ -451,14 +451,20 @@
 .strat__zoom { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(10,12,17,.88); cursor: zoom-out; }
 .strat__zoom img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 .strat__close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
-@media (max-width: 760px) { .strat__title { font-size: 26px; line-height: 32px; } .strat__head { align-items: flex-start; } }
+@media (max-width: 760px) { .strat__title { font-size: 26px; line-height: 32px; } }
 .slot__tag { position: absolute; left: 8px; top: 8px; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border-radius: var(--r-pill); background: rgba(10,12,17,.66); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 .slot__progress { width: 60%; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
 .slot__progress > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .kbd { display: inline-flex; align-items: center; height: 22px; padding: 0 6px; border-radius: var(--r-xs); border: 1px solid var(--line-strong); background: var(--surface-1); box-shadow: inset 0 -1px 0 var(--line-strong); color: var(--text-1); font: 700 12px/1 var(--font); }
 
 /* Autosave status */
-.autosave { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; font-size: 13px; font-weight: 700; color: var(--text-3); white-space: nowrap; }
+.autosave { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; font-size: 13px; line-height: 16px; font-weight: 700; color: var(--text-3); white-space: nowrap; }
+.autosave > .i, .autosave > .spin { flex: none; }
+.autosave__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  /* on a phone the status is a small pill as tall as the arrows' hit area is centred, kept apart from them */
+  .autosave { height: 32px; padding: 0 10px; border-radius: var(--r-pill); background: var(--surface-2); margin-right: 4px; }
+}
 .autosave--saving { color: var(--text-3); }
 .autosave--offline { color: var(--warning); }
 .autosave--missing { color: var(--warning); }
@@ -577,8 +583,8 @@ h1, h2, h3 { margin: 0; overflow-wrap: break-word; }
   /* iOS blurs a band just below the status bar of an installed app: titles start clear of it */
   .shell__main { padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 104px max(16px, env(safe-area-inset-left)); }
   @media (display-mode: standalone) { .shell__main { padding-top: calc(24px + env(safe-area-inset-top)); } }
-  /* every page title sits at the same height, whatever shares its row */
-  .pagehead { align-items: flex-start; }
+  /* every page title sits at the same height, and whatever shares its row is centred on it */
+  .pagehead { align-items: center; }
   .pagehead > .t-title { min-height: 56px; display: flex; align-items: center; }
   .bottombar { display: grid; position: fixed; z-index: 30; height: calc(72px + env(safe-area-inset-bottom)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .pagehead .t-title { font-size: 22px; line-height: 28px; font-weight: 800; }

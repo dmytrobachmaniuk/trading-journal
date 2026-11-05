@@ -14,12 +14,10 @@ import { SLOTS } from "./shotplan.js";
 
 export { LOCAL };
 
-// installed to the home screen the app cannot carry a sign-in back from another domain (the phone keeps
-// its storage apart), so there it signs in through its own Hosting domain's /__/auth/handler
+// installed to the home screen the app signs in by redirect (a popup cannot come back to it); the sign-in
+// runs through the app's own domain, set in config.js, so the phone does not lose it on the way back
 const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const OWN_AUTH = ["space-journal.web.app", "journalfx-bchmnk.web.app"].includes(location.hostname);
-const app = initializeApp(LOCAL ? { apiKey: "demo-key", authDomain: "demo-journalfx.firebaseapp.com", projectId: "demo-journalfx" }
-  : STANDALONE && OWN_AUTH ? { ...firebaseConfig, authDomain: location.hostname } : firebaseConfig);
+const app = initializeApp(LOCAL ? { apiKey: "demo-key", authDomain: "demo-journalfx.firebaseapp.com", projectId: "demo-journalfx" } : firebaseConfig);
 const auth = getAuth(app);
 let fs;
 // the emulator is wiped by `npm run seed`, which a persistent browser cache never hears about,

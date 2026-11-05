@@ -6,7 +6,7 @@
 import { FEED, normalize, weekKey, merge, weeksBetween } from "./ff.js";
 import { SOURCES, parseRss, mergeLive } from "./live.js";
 
-const ORIGINS = ["https://space-journal.web.app", "https://journalfx-bchmnk.web.app", "http://localhost:5000", "http://127.0.0.1:5000"];
+const ORIGINS = ["https://space-journal.web.app", "http://localhost:5000", "http://127.0.0.1:5000"];
 
 async function collect(env) {
   const r = await fetch(FEED, { headers: { "user-agent": "space-journal news collector (personal trading journal)" } });

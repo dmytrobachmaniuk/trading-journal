@@ -30,23 +30,20 @@
     },
     {
       "site": "journalfx-bchmnk",
-      "public": "app",
+      "public": "hosting-redirect",
       "ignore": [
         "firebase.json",
         "**/.*"
       ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ],
       "headers": [
         {
-          "source": "**/*.@(js|css|html|webmanifest)",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
-        },
-        {
-          "source": "/",
+          "source": "**",
           "headers": [
             {
               "key": "Cache-Control",
