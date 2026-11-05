@@ -45,6 +45,14 @@ function xAt(chart, i) {
   return a == null || b == null ? null : a + (b - a) * (i - f);
 }
 
+// coordinateToLogical rounds to the nearest bar, which turns strokes into steps; this is the fractional inverse of xAt
+function idxAt(chart, x) {
+  const ts = chart.timeScale(), i = ts.coordinateToLogical(x);
+  if (i == null) return null;
+  const a = ts.logicalToCoordinate(i), b = ts.logicalToCoordinate(i + 1);
+  return a == null || b == null || b === a ? i : i + (x - a) / (b - a);
+}
+
 // distance from point p to segment ab, in pixels
 function segDist(p, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
@@ -195,7 +203,7 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
   let tool = "cursor", drawing = false, drag = null;
   const local = e => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const priceAt = y => +series.coordinateToPrice(y).toFixed(prec + 2);
-  const toTP = q => [ix.toTime(chart.timeScale().coordinateToLogical(q.x)), priceAt(q.y)];
+  const toTP = q => [ix.toTime(idxAt(chart, q.x)), priceAt(q.y)];
   const commit = () => onDrawings?.(ov.drawings.map(d => ({ ...d })));
   const lock = on => chart.applyOptions({ handleScroll: !on, handleScale: !on });
   const nearest = q => {
@@ -215,7 +223,7 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
   const clone = d => JSON.parse(JSON.stringify(d));
   function reshape(d, o, key, q, start) {
     if (key === "move") {
-      const ts = chart.timeScale(), dIdx = ts.coordinateToLogical(q.x) - ts.coordinateToLogical(start.x), dP = priceAt(q.y) - priceAt(start.y);
+      const dIdx = idxAt(chart, q.x) - idxAt(chart, start.x), dP = priceAt(q.y) - priceAt(start.y);
       const shift = ([t, p]) => [ix.toTime(ix.toIdx(t) + dIdx), +(p + dP).toFixed(prec + 2)];
       if (d.k === "h") d.p = +(o.p + dP).toFixed(prec + 2);
       else if (d.k === "brush") d.pts = o.pts.map(shift);
