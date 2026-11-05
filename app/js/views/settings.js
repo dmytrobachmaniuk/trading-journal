@@ -1,6 +1,7 @@
 import { h, icon, toast } from "../ui.js";
 import { saveLists, getShot, getKeys, saveKeys, SLOTS } from "../db.js";
 import { selectField } from "../controls.js";
+import { plan, fillShots } from "../autoshots.js";
 
 const GROUPS = ["Forex", "Metals", "Indices", "Crypto", "Other"];
 let adding = false, addingTf = false;
@@ -85,6 +86,25 @@ function integrations() {
   return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Integrations"), box);
 }
 
+// draws pictures from the candles into every empty screenshot slot of trades that have a position
+function fillRow(ctx) {
+  const sub = h("span", { class: "srow__sub" });
+  const { todo, noPosition } = plan(ctx.trades), n = todo.reduce((a, t) => a + SLOTS.filter(s => !t.shots?.[s]).length, 0);
+  sub.textContent = n ? `${n} empty slots in ${todo.length} trades` + (noPosition.length ? ` · ${noPosition.length} more need a position first` : "")
+    : noPosition.length ? `${noPosition.length} incomplete trades need a position first` : "Every trade has its three screenshots";
+  return h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
+    h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Fill missing screenshots"), sub),
+    h("button", { class: "btn btn--secondary", disabled: !n, onclick: async e => {
+      const btn = e.currentTarget; btn.setAttribute("aria-busy", "true"); btn.disabled = true;
+      try {
+        const r = await fillShots(ctx.trades, step => { sub.textContent = "Drawing " + step; });
+        sub.textContent = `Drew ${r.drawn} screenshots` + (r.failed.length ? ` · ${r.failed.length} failed: ${r.failed.join("; ")}` : "");
+        toast(`Drew ${r.drawn} screenshots`, r.failed.length ? "err" : "");
+      } catch (err) { sub.textContent = err.message; toast(err.message, "err"); }
+      finally { btn.removeAttribute("aria-busy"); }
+    } }, icon("image"), "Draw from chart"));
+}
+
 function data(ctx) {
   return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Data"),
     h("div", { class: "list" },
@@ -99,6 +119,7 @@ function data(ctx) {
           setTimeout(() => URL.revokeObjectURL(url), 5000);
           btn.removeAttribute("aria-busy");
         } }, icon("download"), "Export JSON")),
+      fillRow(ctx),
       h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
         h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Signed in with Google"), h("span", { class: "srow__sub" }, ctx.user.email)),
         h("button", { class: "btn btn--quiet", onclick: () => ctx.signOut() }, icon("logout"), "Sign out"))));

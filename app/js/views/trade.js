@@ -192,10 +192,11 @@ export function render(ctx, { id }) {
     el.className = "slot" + (data ? " is-filled" : "") + (loading ? " is-loading" : "");
     const btn = (ic, text, fn, aria) => h("button", { type: "button", class: "slot__btn", "aria-label": aria || text, onclick: e => { e.stopPropagation(); select(slot); fn(); } }, icon(ic, "i--16"), text);
     if (data) el.replaceChildren(h("img", { class: "slot__img", src: data.data, alt: `${SLOT_TITLE[slot]}${d.pair ? ", " + d.pair : ""}`, decoding: "async" }),
+      data.generated ? h("span", { class: "slot__tag", title: "Drawn by Space from the candles; paste a real screenshot over it any time" }, "drawn") : null,
       h("div", { class: "slot__bar" }, btn("expand", "View", () => view(slot)), btn("replace", "Replace", () => pick(slot)), btn("x", "", () => removeShot(slot), "Remove")));
     else if (loading) el.replaceChildren(h("span", { class: "t-small c-2", style: "font-weight: 700" }, "Loading…"), h("span", { class: "slot__progress" }, h("span", { style: "width: 60%" })));
     else if (sel === slot) el.replaceChildren(icon("clip", "i--24"), h("span", null, "Paste here"),
-      h("span", { class: "hstack", style: "gap: 4px" }, h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V")),
+      h("span", { class: "hstack kbd-hint", style: "gap: 4px" }, h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V")),
       h("span", { class: "slot__actions" }, h("button", { type: "button", class: "btn btn--quiet btn--sm", style: "color: inherit", onclick: e => { e.stopPropagation(); pick(slot); } }, icon("upload", "i--16"), "Upload")));
     else el.replaceChildren(icon("image", "i--24"), h("span", null, "Empty"), h("span", { class: "t-small", style: "font-weight: 600" }, "Click to select · or drop a file"));
     count.textContent = `${SLOTS.filter(filled).length} / 3`;
@@ -332,7 +333,9 @@ export function render(ctx, { id }) {
   drawTools();
   const clearBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", title: "Remove all drawings", onclick: () => liveChart?.clear() }, "Clear");
   const undoBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", title: "Undo the last drawing (Ctrl+Z)", onclick: () => liveChart?.undo() }, "Undo");
-  const toolbar = h("div", { class: "chart-tools" }, tfSwitch, h("span", { class: "spacer" }), toolSwitch, undoBtn, clearBtn);
+  // phones have no Delete key: the selected drawing gets its own button
+  const delBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", hidden: true, title: "Delete the selected drawing (Delete)", onclick: () => liveChart?.deleteSelected() }, "Delete");
+  const toolbar = h("div", { class: "chart-tools" }, tfSwitch, h("span", { class: "spacer" }), h("div", { class: "chart-tools__draw" }, toolSwitch, delBtn, undoBtn, clearBtn));
   async function drawChart() {
     const seq = ++chartSeq;
     liveChart?.destroy(); liveChart = null; chartBox.replaceChildren();
@@ -350,9 +353,10 @@ export function render(ctx, { id }) {
       if (seq !== chartSeq) return;
       if (!bars.length) { chartMsg.textContent = "No candles for this date."; return; }
       const mounted = await (await import("../chart.js")).mountChart(chartBox, {
-        bars, pair: d.pair, pos: { entry: d.entry, sl: d.sl, tp: d.tp, from, to }, drawings: unpackDrawings(d.drawings),
+        bars, pair: d.pair, pos: { entry: d.entry, sl: d.sl, slInit: d.slInit, tp: d.tp, from, to }, drawings: unpackDrawings(d.drawings),
         onDrawings: list => { d.drawings = packDrawings(list); touch(); },
         onToolDone: () => { tool = "cursor"; drawTools(); },
+        onSelect: on => { delBtn.hidden = !on; },
       });
       // the page may have changed while the chart library loaded
       if (seq !== chartSeq || !chartBox.isConnected) { mounted.destroy(); return; }
@@ -413,8 +417,8 @@ export function render(ctx, { id }) {
     hero,
     h("div", { class: "trade-grid" }, form,
       h("section", { class: "vstack", style: "gap: 12px" },
-        h("div", { class: "hstack" }, h("h2", { class: "t-sub" }, "Screenshots"), count, h("span", { class: "spacer" }),
-          h("span", { class: "t-small c-3 hstack", style: "gap: 6px; font-weight: 600" }, "Select a slot, then ", h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V")), readBtn),
+        h("div", { class: "hstack shots-head" }, h("h2", { class: "t-sub" }, "Screenshots"), count, h("span", { class: "spacer" }),
+          h("span", { class: "t-small c-3 hstack kbd-hint", style: "gap: 6px; font-weight: 600" }, "Select a slot, then ", h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V")), readBtn),
         slotGrid, proposal)),
     h("section", { class: "section" }, h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "Position on chart")), toolbar, chartBox, chartMsg));
   drawChart();

@@ -69,7 +69,9 @@ class Overlay {
   box() {
     const p = this.pos, x1 = xAt(this.chart, this.ix.toIdx(p.from)), x2 = xAt(this.chart, this.ix.toIdx(p.to));
     const y = v => v == null ? null : this.series.priceToCoordinate(v);
-    return { x1, x2: Math.max(x2, x1 + 4), ye: y(p.entry), ys: y(p.sl), yt: y(p.tp) };
+    // a stop later moved to breakeven keeps the original risk as the zone and shows the moved stop as a line
+    const moved = p.slInit != null && p.slInit !== p.sl;
+    return { x1, x2: Math.max(x2, x1 + 4), ye: y(p.entry), ys: y(moved ? p.slInit : p.sl), yt: y(p.tp), ym: moved ? y(p.sl) : null };
   }
   // a rectangle as its four edges in pixels
   edges(d) { const a = this.pt(...d.a), b = this.pt(...d.b); return { l: Math.min(a.x, b.x), r: Math.max(a.x, b.x), t: Math.min(a.y, b.y), b: Math.max(a.y, b.y) }; }
@@ -104,6 +106,10 @@ class Overlay {
           zone(g.ys, S.stop); zone(g.yt, S.target);
           c.strokeStyle = S.line; c.lineWidth = 1; c.setLineDash([3, 3]);
           c.beginPath(); c.moveTo(g.x1, g.ye + 0.5); c.lineTo(g.x2, g.ye + 0.5); c.stroke(); c.setLineDash([]);
+          if (g.ym != null && Math.abs(g.ym - g.ye) > 2) {
+            c.strokeStyle = S.slLabel; c.setLineDash([6, 4]);
+            c.beginPath(); c.moveTo(g.x1, Math.round(g.ym) + 0.5); c.lineTo(g.x2, Math.round(g.ym) + 0.5); c.stroke(); c.setLineDash([]);
+          }
         }
         const all = self.draft ? [...self.drawings, self.draft] : self.drawings;
         all.forEach((d, i) => {
@@ -142,12 +148,13 @@ class Overlay {
 }
 
 // mounts into `el`; tools: "cursor" (select, move, reshape) | "line" | "h" | "rect" | "brush" | "erase"
-export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawings, onToolDone }) {
+// `size` fixes the chart's pixel size and `theme` its colours (pictures); otherwise it fills `el` and follows the app
+export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawings, onToolDone, onSelect, size, theme, fontSize = 11, view }) {
   const { createChart, CandlestickSeries, CrosshairMode, LineStyle } = await load();
   const prec = PRECISION[pair] ?? 2;
   const chart = createChart(el, {
-    autoSize: true,
-    layout: { fontSize: 11, fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif' },
+    autoSize: !size, ...size,
+    layout: { fontSize, fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif' },
     grid: { vertLines: { visible: false }, horzLines: { visible: false } },
     rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.08 } },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 9 },
@@ -162,7 +169,7 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
   series.attachPrimitive(ov);
   // keep entry, stop and take inside the price scale
   series.applyOptions({ autoscaleInfoProvider: base => {
-    const r = base(), ps = [ov.pos.entry, ov.pos.sl, ov.pos.tp].filter(v => v != null);
+    const r = base(), ps = [ov.pos.entry, ov.pos.sl, ov.pos.slInit, ov.pos.tp].filter(v => v != null);
     if (!r || !ps.length) return r;
     return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) } };
   } });
@@ -172,11 +179,11 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
   const drawLabels = () => {
     const S = ov.style;
     labels.forEach(l => l && series.removePriceLine(l));
-    labels = [label(ov.pos.tp, S.tpLabel), label(ov.pos.entry, S.entryLabel, S.entryText), label(ov.pos.sl, S.slLabel)];
+    labels = [label(ov.pos.tp, S.tpLabel), label(ov.pos.entry, S.entryLabel, S.entryText), label(ov.pos.slInit ?? ov.pos.sl, S.slLabel)];
   };
   // colours follow the app theme; the background is the panel's own colour
   function applyTheme() {
-    const S = THEMES[isDark() ? "dark" : "light"];
+    const S = THEMES[theme || (isDark() ? "dark" : "light")];
     ov.style = S; ov.bg = getComputedStyle(el).backgroundColor;
     chart.applyOptions({ layout: { background: { type: "solid", color: getComputedStyle(el).backgroundColor }, textColor: S.text },
       crosshair: { vertLine: { color: S.cross, style: LineStyle.Dashed, labelBackgroundColor: S.crossLabel }, horzLine: { color: S.cross, style: LineStyle.Dashed, labelBackgroundColor: S.crossLabel } } });
@@ -190,8 +197,9 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
   osTheme.addEventListener("change", applyTheme);
   // frame the trade: some bars before open and after close
   const i1 = ix.toIdx(pos.from), i2 = ix.toIdx(pos.to), pad = Math.max(12, (i2 - i1) * 0.8);
+  const left = view?.left ?? pad * 2, right = view?.right ?? pad;
   // autoSize scrolls to the last bar once the width is known, so frame again after the first resize
-  const frame = () => chart.timeScale().setVisibleLogicalRange({ from: i1 - pad * 2, to: i2 + pad });
+  const frame = () => chart.timeScale().setVisibleLogicalRange({ from: i1 - left, to: i2 + right });
   frame();
   const onSize = () => { frame(); chart.timeScale().unsubscribeSizeChange(onSize); };
   chart.timeScale().subscribeSizeChange(onSize);
@@ -212,11 +220,13 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
     return best;
   };
   const handleAt = q => ov.selected < 0 ? null : ov.handles(ov.drawings[ov.selected]).find(hd => hd.x != null && Math.hypot(q.x - hd.x, q.y - hd.y) <= 7) || null;
-  const select = i => { ov.selected = i; ov.requestUpdate(); };
+  // on a touch screen a finger drawing or dragging a shape must not scroll the page or pan the chart
+  const touch = () => { el.style.touchAction = tool !== "cursor" || ov.selected >= 0 ? "none" : ""; };
+  const select = i => { const was = ov.selected; ov.selected = i; ov.requestUpdate(); touch(); if ((was >= 0) !== (i >= 0)) onSelect?.(i >= 0); };
   const HCURSOR = { a: "move", b: "move", p: "ns-resize", lt: "nwse-resize", rb: "nwse-resize", rt: "nesw-resize", lb: "nesw-resize", l: "ew-resize", r: "ew-resize", t: "ns-resize" };
   const cursorFor = hd => hd.key === "b" && ov.drawings[ov.selected]?.k === "rect" ? "ns-resize" : HCURSOR[hd.key] || "move";
   function setTool(t) {
-    tool = t; ov.hover = -1; if (t !== "cursor") ov.selected = -1; ov.requestUpdate();
+    tool = t; ov.hover = -1; if (t !== "cursor") select(-1); ov.requestUpdate(); touch();
     lock(t !== "cursor");
     el.style.cursor = t === "cursor" ? "" : t === "erase" ? "not-allowed" : "crosshair";
   }
@@ -252,7 +262,7 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
     e.preventDefault(); e.stopPropagation();
     if (tool === "erase") {
       const i = nearest(q);
-      if (i >= 0) { ov.drawings.splice(i, 1); ov.hover = -1; ov.selected = -1; ov.requestUpdate(); commit(); }
+      if (i >= 0) { ov.drawings.splice(i, 1); ov.hover = -1; select(-1); commit(); }
       return;
     }
     const tp = toTP(q);
@@ -303,10 +313,31 @@ export async function mountChart(el, { bars, pos, pair, drawings = [], onDrawing
 
   return {
     setTool,
-    clear: () => { ov.drawings = []; ov.selected = -1; ov.requestUpdate(); commit(); },
-    undo: () => { if (!ov.drawings.length) return false; ov.drawings.pop(); ov.hover = -1; ov.selected = -1; ov.requestUpdate(); commit(); return true; },
-    deleteSelected: () => { if (ov.selected < 0) return false; ov.drawings.splice(ov.selected, 1); ov.selected = -1; ov.hover = -1; ov.requestUpdate(); commit(); return true; },
-    deselect: () => { if (ov.selected < 0) return false; ov.selected = -1; ov.requestUpdate(); return true; },
+    clear: () => { ov.drawings = []; select(-1); commit(); },
+    undo: () => { if (!ov.drawings.length) return false; ov.drawings.pop(); ov.hover = -1; select(-1); commit(); return true; },
+    deleteSelected: () => { if (ov.selected < 0) return false; ov.drawings.splice(ov.selected, 1); ov.hover = -1; select(-1); commit(); return true; },
+    shot: () => chart.takeScreenshot(),
+    deselect: () => { if (ov.selected < 0) return false; select(-1); return true; },
     destroy: () => { themeObs.disconnect(); osTheme.removeEventListener("change", applyTheme); chart.remove(); },
   };
+}
+
+// a fixed-size light picture of the position, for screenshot slots the trader never filled;
+// `title` is written in the top-left corner, like TradingView's symbol line
+export async function drawShot({ bars, pos, pair, title, view, width = 1600, height = 900 }) {
+  const el = document.createElement("div");
+  el.style.cssText = `position: fixed; left: ${-width - 50}px; top: 0; width: ${width}px; height: ${height}px; background: #ffffff; pointer-events: none`;
+  document.body.append(el);
+  let c;
+  try {
+    c = await mountChart(el, { bars, pos, pair, size: { width, height }, theme: "light", fontSize: 14, view });
+    await new Promise(r => setTimeout(r, 120));
+    const canvas = c.shot(), g = canvas.getContext("2d"), k = canvas.width / width;
+    if (title) {
+      g.font = `700 ${Math.round(18 * k)}px -apple-system, "Segoe UI", Roboto, sans-serif`; g.textBaseline = "top";
+      g.fillStyle = "rgba(255, 255, 255, 0.85)"; g.fillRect(0, 0, g.measureText(title).width + 32 * k, 44 * k);
+      g.fillStyle = "#131722"; g.fillText(title, 16 * k, 14 * k);
+    }
+    return await new Promise((ok, bad) => canvas.toBlob(b => b ? ok(b) : bad(new Error("Could not draw the picture")), "image/png"));
+  } finally { c?.destroy(); el.remove(); }
 }
