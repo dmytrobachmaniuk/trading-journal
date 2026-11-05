@@ -16,7 +16,7 @@ let liveChart = null;   // the chart of the trade page on screen, removed on the
 // Delete/Backspace removes the selected one, Esc deselects
 addEventListener("keydown", e => {
   if (!liveChart || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { if (liveChart.undo()) e.preventDefault(); }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === "KeyZ") { if (liveChart.undo()) e.preventDefault(); }
   else if (e.key === "Delete" || e.key === "Backspace") { if (liveChart.deleteSelected()) e.preventDefault(); }
   else if (e.key === "Escape") liveChart.deselect();
 });

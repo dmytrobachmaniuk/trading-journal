@@ -103,9 +103,9 @@ addEventListener("hashchange", () => render());
 addEventListener("auth-error", e => { if (!ctx.user) showSignIn("Sign-in failed (" + (e.detail?.code || "error") + ")"); });
 addEventListener("db-error", e => toast("Not saved: " + (e.detail?.code || "error"), "err"));
 for (const ev of ["online", "offline"]) addEventListener(ev, () => { if (banner) banner.hidden = navigator.onLine; });
-// N opens a new trade, unless typing
+// N opens a new trade, unless typing; matched by the physical key so a Ukrainian layout works too
 addEventListener("keydown", e => {
-  if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey || !ctx.user) return;
+  if (e.code !== "KeyN" || e.ctrlKey || e.metaKey || e.altKey || !ctx.user) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.querySelector(".viewer--overlay")) return;
   e.preventDefault(); ctx.go("#/trade/new");
 });

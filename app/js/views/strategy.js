@@ -41,9 +41,10 @@ function article(t) {
     }
     list = null;
     if (b.t === "img") out.push(image(b.id));
+    else if (b.t === "link") out.push(h("p", { class: "strat__p" }, h("a", { href: b.url, target: "_blank", rel: "noopener" }, b.text)));
     else if (b.t === "h") out.push(h("h3", { class: "strat__h" }, ...inline(b.text)));
     // a short line ending in a colon or one of the section words reads as a sub-heading
-    else if (/^(Валідація інструменту|Практична цінність|Теоретично:|Схематично:|Практично:|Наприклад:)/.test(b.text.replace(/\*\*/g, ""))) out.push(h("h3", { class: "strat__h" }, ...inline(b.text)));
+    else if (/^(Валідація інструменту|Практична цінність|Теоретично:|Схематично:|Практично:|Наприклад:|ПРИКЛАД \d|ВАЖЛИВО!|MAX RISK|POSITION RISK|FOREX$|METAL)/.test(b.text.replace(/\*\*/g, ""))) out.push(h("h3", { class: "strat__h" }, ...inline(b.text)));
     else out.push(h("p", { class: "strat__p" }, ...inline(b.text)));
   }
   return h("article", { class: "strat__body" }, h("h2", { class: "strat__title" }, t.title), ...out);
