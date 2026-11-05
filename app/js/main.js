@@ -11,7 +11,7 @@ const root = document.getElementById("root");
 // app context handed to every view
 const ctx = {
   user: null, accounts: {}, trades: [], lists: null, rich: [],
-  ui: { period: "all", from: "", to: "", accountId: "", pair: "", dir: "", result: "", group: "month", closed: {}, moreFilters: false },
+  ui: { period: "quarter", from: "", to: "", accountId: "", pair: "", dir: "", result: "", group: "month", closed: {}, moreFilters: false },
   go: hash => { location.hash = hash; },
   refresh: () => render(),
   signOut: () => signOut(),
@@ -98,6 +98,7 @@ watchAuth(user => {
   });
 });
 addEventListener("hashchange", () => render());
+addEventListener("auth-error", e => { if (!ctx.user) showSignIn("Sign-in failed (" + (e.detail?.code || "error") + ")"); });
 addEventListener("db-error", e => toast("Not saved: " + (e.detail?.code || "error"), "err"));
 for (const ev of ["online", "offline"]) addEventListener(ev, () => { if (banner) banner.hidden = navigator.onLine; });
 // N opens a new trade, unless typing

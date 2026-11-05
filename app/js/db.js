@@ -11,7 +11,12 @@ import {
 import { firebaseConfig } from "./config.js";
 
 export const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
-const app = initializeApp(LOCAL ? { apiKey: "demo-key", authDomain: "demo-journalfx.firebaseapp.com", projectId: "demo-journalfx" } : firebaseConfig);
+// installed to the home screen the app cannot carry a sign-in back from another domain (the phone keeps
+// its storage apart), so there it signs in through its own Hosting domain's /__/auth/handler
+const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const OWN_AUTH = ["space-journal.web.app", "journalfx-bchmnk.web.app"].includes(location.hostname);
+const app = initializeApp(LOCAL ? { apiKey: "demo-key", authDomain: "demo-journalfx.firebaseapp.com", projectId: "demo-journalfx" }
+  : STANDALONE && OWN_AUTH ? { ...firebaseConfig, authDomain: location.hostname } : firebaseConfig);
 const auth = getAuth(app);
 let fs;
 // the emulator is wiped by `npm run seed`, which a persistent browser cache never hears about,
@@ -39,7 +44,8 @@ export const DEFAULT_LISTS = {
 };
 
 export function watchAuth(cb) {
-  getRedirectResult(auth).catch(() => {});
+  // a failed redirect sign-in would otherwise just land back on the sign-in screen without a word
+  getRedirectResult(auth).catch(e => dispatchEvent(new CustomEvent("auth-error", { detail: e })));
   return onAuthStateChanged(auth, u => { uid = u ? u.uid : null; cb(u); });
 }
 
@@ -47,7 +53,7 @@ export async function signIn() {
   // emulator: sign in as the seeded test user (same Google "sub" as tools/seed.mjs)
   if (LOCAL) return signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: "trader-1", email: "trader@test.local", email_verified: true, name: "Test Trader" })));
   const pr = new GoogleAuthProvider();
-  if (matchMedia("(display-mode: standalone)").matches) return signInWithRedirect(auth, pr);
+  if (STANDALONE) return signInWithRedirect(auth, pr);
   try { await signInWithPopup(auth, pr); }
   catch (e) { if (e.code === "auth/popup-blocked") await signInWithRedirect(auth, pr); else if (!/popup-closed|cancelled-popup/.test(e.code)) throw e; }
 }
