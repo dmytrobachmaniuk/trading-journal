@@ -1,0 +1,12 @@
+name = "space-news"
+main = "index.js"
+compatibility_date = "2026-10-01"
+
+# every 6 hours; Forex Factory asks to be polled rarely
+[triggers]
+crons = ["17 */6 * * *"]
+
+# created by `npx wrangler kv namespace create NEWS`
+[[kv_namespaces]]
+binding = "NEWS"
+id = "95e37729878d48faaaeb5b6f1aaea5a4"

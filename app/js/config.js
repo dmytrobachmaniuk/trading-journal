@@ -6,3 +6,6 @@ export const firebaseConfig = {
   projectId: "journalfx-bchmnk",
   appId: "1:145625760036:web:86dca831b8c281054e33b1",
 };
+
+// space-news Worker (spec 009): Forex Factory news collected every 6 hours
+export const newsApi = "https://space-news.space-journal.workers.dev";

@@ -2,6 +2,7 @@ import { h, icon, toast } from "../ui.js";
 import { saveLists, getShot, getKeys, saveKeys, SLOTS } from "../db.js";
 import { selectField } from "../controls.js";
 import { plan, fillShots } from "../autoshots.js";
+import { newsPrefs, newsReady } from "../news.js";
 
 const GROUPS = ["Forex", "Metals", "Indices", "Crypto", "Other"];
 let adding = false, addingTf = false;
@@ -105,6 +106,20 @@ function fillRow(ctx) {
     } }, icon("image"), "Draw from chart"));
 }
 
+// economic news around trades (spec 009), off until turned on
+function news(ctx) {
+  const lists = ctx.lists, np = newsPrefs(lists), save = patch => saveLists({ ...lists, news: { ...np, ...patch } });
+  return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "News"),
+    h("div", { class: "list" },
+      h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
+        h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Show Forex Factory news"),
+          h("span", { class: "srow__sub" }, "Around each trade, a mark in the journal and a news filter. Collected from Nov 2026 on.")),
+        h("div", { class: "seg" }, ["Off", "On"].map((l, i) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String(np.on === !!i), onclick: () => save({ on: !!i }) }, l)))),
+      np.on && h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
+        h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Impact"), h("span", { class: "srow__sub" }, "The lowest impact shown on a trade")),
+        h("div", { class: "seg" }, [[3, "High"], [2, "+ Medium"], [1, "All"]].map(([v, l]) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String(np.impact === v), onclick: () => save({ impact: v }) }, l))))));
+}
+
 function data(ctx) {
   return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Data"),
     h("div", { class: "list" },
@@ -128,5 +143,5 @@ function data(ctx) {
 export function render(ctx) {
   return h("div", null,
     h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Settings")),
-    h("div", { class: "settings-grid" }, pairs(ctx), h("div", { class: "vstack", style: "gap: 32px" }, theme(ctx), tfs(ctx), integrations(), data(ctx))));
+    h("div", { class: "settings-grid" }, pairs(ctx), h("div", { class: "vstack", style: "gap: 32px" }, theme(ctx), tfs(ctx), newsReady && news(ctx), integrations(), data(ctx))));
 }

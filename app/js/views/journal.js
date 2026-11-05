@@ -1,12 +1,24 @@
 import { fbSelect, openCalendar } from "../controls.js";
 import { h, icon, fullDate, monthLabel, range, dayMon, daysLabel, pct, rr, rrFixed, money, tone, RESULT, DIR } from "../ui.js";
 import { filterTrades, periodRange, byMonth, byKey, stats, balance } from "../calc.js";
+import { allNews, newsIndex, newsPrefs } from "../news.js";
 
 const PERIODS = [["all", "All time"], ["week", "This week"], ["month", "This month"], ["quarter", "This quarter"], ["custom", "Custom range"]];
 const wideMQ = matchMedia("(min-width: 1200px)"); // the 11-column table needs the full 1000 px container
 let lastCtx = null;
 wideMQ.addEventListener("change", () => { if (lastCtx && !location.hash.startsWith("#/trade")) lastCtx.refresh(); });
 export const isWide = () => wideMQ.matches;
+// trade id → { covered, during } while news is on and loaded (spec 009)
+let newsMarks = null;
+
+// the news marks for this render, or null when the option is off or the data has not arrived
+export function journalNews(ctx) {
+  const np = newsPrefs(ctx.lists);
+  if (!np.on) return null;
+  const data = allNews(() => ctx.refresh());
+  return data ? newsIndex(ctx.rich, data, np.impact) : null;
+}
+const newsFlag = t => newsMarks?.get(t.id)?.during ? h("span", { class: "newsflag", title: "High-impact news during the trade", "aria-label": "News during the trade" }) : null;
 
 export function currentFilter(ui) {
   const r = ui.period === "custom" ? { from: ui.from, to: ui.to } : periodRange(ui.period);
@@ -18,7 +30,8 @@ export function filterBar(ctx, { full = true, style = "margin: 12px -10px 0" } =
   const ui = ctx.ui, set = (k, v) => { ui[k] = v; ctx.refresh(); };
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
   const pairs = [...new Set([...ctx.lists.pairs.filter(p => !p.hidden).map(p => p.name), ...ctx.trades.map(t => t.pair).filter(Boolean)])];
-  const nMore = [ui.pair, ui.dir, ui.result].filter(Boolean).length;
+  const news = newsPrefs(ctx.lists).on;
+  const nMore = [ui.pair, ui.dir, ui.result, news && ui.news].filter(Boolean).length;
   const dateFb = (key, k) => {
     const b = h("button", { type: "button", class: "fb" + (ui[k] ? " is-set" : ""), "aria-haspopup": "dialog", "aria-expanded": "false",
       onclick: () => openCalendar(b, { value: ui[k] || null, onpick: v => set(k, v || ""), clearable: true, label: key }) },
@@ -37,7 +50,8 @@ export function filterBar(ctx, { full = true, style = "margin: 12px -10px 0" } =
       h("div", { class: "filters-more" + (ui.moreFilters ? " is-open" : "") },
         fbSelect({ key: "Pair", value: ui.pair, options: [["", "Any"], ...pairs.map(p => [p, p])], onchange: v => set("pair", v) }),
         fbSelect({ key: "Direction", value: ui.dir, options: [["", "Any"], ["long", "Long"], ["short", "Short"]], onchange: v => set("dir", v) }),
-        fbSelect({ key: "Result", value: ui.result, options: [["", "Any"], ["win", "Win"], ["lose", "Lose"], ["be", "BE"]], onchange: v => set("result", v) })),
+        fbSelect({ key: "Result", value: ui.result, options: [["", "Any"], ["win", "Win"], ["lose", "Lose"], ["be", "BE"]], onchange: v => set("result", v) }),
+        news && fbSelect({ key: "News", value: ui.news || "", options: [["", "Any"], ["during", "During the trade"], ["none", "None"]], onchange: v => set("news", v) })),
       h("span", { class: "spacer" }),
       fbSelect({ key: "Group", value: ui.group, options: [["month", "Month"], ["account", "Account"]], onchange: v => set("group", v), set: false })]);
 }
@@ -46,7 +60,7 @@ function rowWide(t) {
   const shots = Object.values(t.shots || {}).filter(Boolean).length;
   return h("a", { class: "trow trow--wide", href: "#/trade/" + t.id },
     h("span", { class: "trow__num" }, t.n),
-    h("span", { class: "trow__pair" }, t.pair || "—"),
+    h("span", { class: "trow__pair" }, t.pair || "—", newsFlag(t)),
     h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir]),
     h("span", { class: "res" }, h("span", { class: "dot dot--" + (t.result === "lose" ? "loss" : t.result) }), RESULT[t.result]),
     h("span", { class: "num cell-r" }, rrFixed(t.rr)),
@@ -62,7 +76,7 @@ function rowNarrow(t) {
   return h("a", { class: "trow", href: "#/trade/" + t.id },
     h("span", { class: "trow__num" }, t.n),
     h("span", { class: "trow__main" },
-      h("span", { class: "trow__line" }, h("span", { class: "trow__pair" }, t.pair || "—"), h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir])),
+      h("span", { class: "trow__line" }, h("span", { class: "trow__pair" }, t.pair || "—", newsFlag(t)), h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir])),
       h("span", { class: "trow__meta" }, [dayMon(t.close || t.open), t.tf, daysLabel(t.days)].filter(Boolean).join(" · "))),
     h("span", { class: "trow__out" },
       h("span", { class: "trow__profit " + tone(t.profitPct) }, pct(t.profitPct)),
@@ -101,7 +115,10 @@ function group(ctx, key, title, g, openByDefault, wide) {
 export function render(ctx) {
   lastCtx = ctx;
   const ui = ctx.ui, wide = wideMQ.matches;
-  const list = filterTrades(ctx.rich, currentFilter(ui));
+  newsMarks = journalNews(ctx);
+  let list = filterTrades(ctx.rich, currentFilter(ui));
+  // news filter: only trades on days with news data count either way
+  if (newsMarks && ui.news) list = list.filter(t => { const m = newsMarks.get(t.id); return m?.covered && m.during === (ui.news === "during"); });
   const st = stats(list);
   const accList = Object.values(ctx.accounts);
   const acc = ui.accountId && ui.accountId !== "none" ? ctx.accounts[ui.accountId] : accList.length === 1 ? accList[0] : null;
@@ -112,7 +129,7 @@ export function render(ctx) {
     h("a", { class: "btn btn--primary btn--lg", href: "#/trade/new" }, icon("plus"), "New trade"));
   else if (!list.length) body = h("div", { class: "empty", style: "padding-top: 32px" },
     h("h2", { class: "empty__title" }, "No trades match"), h("p", { class: "empty__text" }, "Change or reset the filters."),
-    h("button", { class: "btn btn--secondary", onclick: () => { Object.assign(ui, { period: "all", accountId: "", pair: "", dir: "", result: "" }); ctx.refresh(); } }, "Reset filters"));
+    h("button", { class: "btn btn--secondary", onclick: () => { Object.assign(ui, { period: "all", accountId: "", pair: "", dir: "", result: "", news: "" }); ctx.refresh(); } }, "Reset filters"));
   else body = [
     h("section", { class: "summary" },
       h("div", { class: "summary__main" }, h("span", { class: "t-label" }, `Net · ${st.count} trade${st.count === 1 ? "" : "s"}`),

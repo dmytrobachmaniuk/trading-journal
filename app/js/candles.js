@@ -22,7 +22,7 @@ export const wallToSec = s => Math.floor(Date.parse(s.length === 10 ? s + "T00:0
 export const secToWall = t => new Date(t * 1000).toISOString().slice(0, 16);
 // a real UTC instant → the browser's wall clock as "YYYY-MM-DDTHH:MM"
 const wallFmt = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const utcToWall = iso => wallFmt.format(new Date(iso)).replace(" ", "T");
+export const utcToWall = iso => wallFmt.format(new Date(iso)).replace(" ", "T");
 
 // ---------- tiny IndexedDB cache ----------
 let dbp;

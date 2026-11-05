@@ -1,7 +1,7 @@
 import { h, icon, pct, rr, money, tone, monthLabel, monthShort, daysLabel, RESULT, DIR } from "../ui.js";
 import { filterTrades, stats, byMonth, byKey, byDay, equity as curve, balance } from "../calc.js";
 import { equity, monthBars, calendarMonth } from "../charts.js";
-import { filterBar, currentFilter } from "./journal.js";
+import { filterBar, currentFilter, journalNews } from "./journal.js";
 
 let calKey = null; // month shown in the calendar panel
 
@@ -87,5 +87,18 @@ export function render(ctx) {
           h("div", { style: "display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px" },
             res.map(([k, n]) => h("div", { class: "stat" }, h("span", { class: "stat__v" }, n), h("span", { class: "stat__k hstack", style: "gap: 6px" }, h("span", { class: "dot dot--" + (k === "lose" ? "loss" : k) }), RESULT[k])))))),
       h("div", { class: "panel" }, h("div", { class: "panel__head", style: "padding-right: 8px" }, calTitle, h("span", { class: "hstack", style: "gap: 0" }, prevB, nextB)),
-        h("div", { style: "padding: 8px 20px 20px" }, calBody))));
+        h("div", { style: "padding: 8px 20px 20px" }, calBody))),
+    newsPanel(ctx, list));
+}
+
+// trades with high-impact news inside them against the rest, on days that have news data (spec 009)
+function newsPanel(ctx, list) {
+  const marks = journalNews(ctx);
+  if (!marks) return null;
+  const known = list.filter(t => marks.get(t.id)?.covered);
+  return h("section", { class: "dash-row3", style: "grid-template-columns: minmax(0, 1fr)" },
+    h("div", { class: "panel" }, h("div", { class: "panel__head" }, h("h2", { class: "panel__title" }, "News during the trade"),
+      h("span", { class: "t-small c-3" }, known.length ? `${known.length} trade${known.length === 1 ? "" : "s"} with news data` : "collected from Nov 2026 on")),
+      known.length ? hbars(byKey(known, t => marks.get(t.id).during ? "during" : "none"), k => k === "during" ? "With news" : "Without news")
+        : h("p", { class: "t-small c-3", style: "padding: 0 20px 20px; margin: 0" }, "No trades in this selection fall on days with news data yet.")));
 }

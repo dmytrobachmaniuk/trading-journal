@@ -5,6 +5,7 @@ import { getCandles, wallToSec, secToWall, TF_MIN } from "../candles.js";
 import { readScreenshot } from "../gemini.js";
 import { compress, imageFrom } from "../images.js";
 import { dropdown, selectField, dateField } from "../controls.js";
+import { allNews, tradeNews, covered, newsPrefs, IMPACT } from "../news.js";
 
 export const keepOnData = true;
 export const unmount = () => { liveChart?.destroy(); liveChart = null; };
@@ -407,6 +408,24 @@ export function render(ctx, { id }) {
       h("button", { class: "btn btn--quiet btn--icon", "aria-label": next ? `Next trade #${n + 1}` : "Next trade", disabled: !next, onclick: () => ctx.go("#/trade/" + next.id) }, icon("chev-r")));
   }
   drawNav();
+  // ---------- news around the trade (spec 009), when the option is on ----------
+  const newsBox = h("section", { class: "section", hidden: true });
+  function drawNews() {
+    const np = newsPrefs(ctx.lists);
+    if (!np.on || !d.pair || !d.open) return (newsBox.hidden = true);
+    const data = allNews(drawNews);
+    newsBox.hidden = false;
+    const head = h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "News"), h("span", { class: "t-small c-3" }, "Forex Factory"));
+    if (!data) return newsBox.replaceChildren(head, h("p", { class: "t-small c-3" }, "Loading…"));
+    if (!covered(d, data.since)) return newsBox.replaceChildren(head, h("p", { class: "t-small c-3" }, data.error ? "News is unavailable right now." : `News is collected from ${data.since ? range(data.since) : "now"} on; this trade is older.`));
+    const list = tradeNews(d, data.events, { minImpact: np.impact });
+    newsBox.replaceChildren(head, list.length ? h("div", { class: "list news" }, ...list.map(e => h("div", { class: "news__row" + (e.during ? " is-during" : "") },
+      h("span", { class: "news__time num" }, e.wall.slice(11)), h("span", { class: "impact impact--" + e.impact, title: IMPACT[e.impact] + " impact" }),
+      h("span", { class: "news__cur" }, e.cur), h("span", { class: "news__title" }, e.title),
+      h("span", { class: "news__nums t-small c-3 num" }, [e.f && "f " + e.f, e.p && "p " + e.p].filter(Boolean).join(" · ")),
+      e.during ? h("span", { class: "news__tag" }, "during") : null)))
+      : h("p", { class: "t-small c-3" }, `No ${np.impact >= 3 ? "high-impact " : ""}news for ${d.pair} around this trade.`));
+  }
   const p0 = problem();
   if (created) setStatus("saved"); else setStatus("missing", p0 || "Enter RR to save");
   drawHero();
@@ -420,7 +439,9 @@ export function render(ctx, { id }) {
         h("div", { class: "hstack shots-head" }, h("h2", { class: "t-sub" }, "Screenshots"), count, h("span", { class: "spacer" }),
           h("span", { class: "t-small c-3 hstack kbd-hint", style: "gap: 6px; font-weight: 600" }, "Select a slot, then ", h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V")), readBtn),
         slotGrid, proposal)),
+    newsBox,
     h("section", { class: "section" }, h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "Position on chart")), toolbar, chartBox, chartMsg));
   drawChart();
+  drawNews();
   return root;
 }
