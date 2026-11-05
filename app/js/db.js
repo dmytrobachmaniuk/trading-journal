@@ -97,6 +97,10 @@ export async function getShot(tradeId, slot) {
   return s.exists() ? s.data() : null;
 }
 
+// the trader's strategy notes (spec 007): one index document, pictures one per document
+export async function getStrategy() { const s = await getDoc(ref("strategy", "index")); return s.exists() ? s.data() : null; }
+export async function getStrategyImage(id) { const s = await getDoc(ref("strategyImages", id)); return s.exists() ? s.data() : null; }
+
 // owner's integration keys (Gemini, Twelve Data, candle proxy); owner-only like all user data
 let keysCache = null;
 export async function getKeys() {

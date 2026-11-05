@@ -6,6 +6,7 @@ import * as trade from "./views/trade.js";
 import * as statsView from "./views/stats.js";
 import * as accounts from "./views/accounts.js";
 import * as settings from "./views/settings.js";
+import * as strategy from "./views/strategy.js";
 
 const root = document.getElementById("root");
 // app context handed to every view
@@ -25,9 +26,10 @@ const ROUTES = [
   [/^#\/accounts\/(.+)$/, () => accounts, m => ({ id: m[1] })],
   [/^#\/accounts$/, () => accounts, () => ({})],
   [/^#\/settings$/, () => settings, () => ({})],
+  [/^#\/strategy$/, () => strategy, () => ({})],
   [/.*/, () => journal, () => ({})],
 ];
-const section = hash => hash.startsWith("#/stats") ? "stats" : hash.startsWith("#/accounts") ? "accounts" : hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/trade") ? "trade" : "journal";
+const section = hash => hash.startsWith("#/stats") ? "stats" : hash.startsWith("#/accounts") ? "accounts" : hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/strategy") ? "strategy" : hash.startsWith("#/trade") ? "trade" : "journal";
 
 // Light / Dark / System; System leaves the attribute off and follows the OS
 function setTheme(t) {
@@ -45,10 +47,10 @@ function buildShell() {
   banner = h("div", { class: "banner banner--warn", hidden: navigator.onLine, style: "margin-bottom: 16px" }, icon("cloud-off", "i--16"), h("span", null, "Offline · changes are kept and will sync"));
   shell = h("div", { class: "shell" },
     h("nav", { class: "sidenav", "aria-label": "Main" },
-      h("div", { class: "sidenav__brand" }, h("span", { style: "color: var(--accent); display: inline-flex" }, icon("orbit", "i--24")), "Space"),
+      h("a", { class: "sidenav__brand", href: "#/journal", title: "Journal" }, h("span", { class: "sidenav__logo", "aria-hidden": "true" }, icon("orbit")), "Space"),
       h("a", { class: "btn btn--primary btn--block", href: "#/trade/new", style: "margin-bottom: 12px" }, icon("plus"), "New trade", h("span", { class: "kbd" }, "N")),
       sn("journal", "Journal", "#/journal", "journal"), sn("stats", "Dashboard", "#/stats", "dash"),
-      sn("accounts", "Accounts", "#/accounts", "wallet"), sn("settings", "Settings", "#/settings", "settings")),
+      sn("accounts", "Accounts", "#/accounts", "wallet"), sn("strategy", "Strategy", "#/strategy", "book"), sn("settings", "Settings", "#/settings", "settings")),
     h("div", { style: "flex: 1; min-width: 0" }, main),
     h("nav", { class: "bottombar", "aria-label": "Main" },
       bb("journal", "Journal", "#/journal", "journal"), bb("stats", "Dashboard", "#/stats", "dash"),

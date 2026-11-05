@@ -130,6 +130,8 @@ export function render(ctx) {
       ? byKey(list, t => t.accountId || "").map(g => group(ctx, "a:" + g.key, ctx.accounts[g.key]?.name || "No account", g, true, wide))
       : byMonth(list).map((g, i) => group(ctx, g.key, monthLabel(g.key), g, i === 0, wide)))];
   return h("div", null,
-    h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Journal")),
+    h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Journal"), h("span", { class: "spacer" }),
+      // phones have no side navigation: the strategy notes open from here
+      h("a", { class: "btn btn--quiet btn--sm only-phone", href: "#/strategy" }, icon("book", "i--16"), "Strategy")),
     filterBar(ctx), body);
 }
