@@ -20,7 +20,7 @@ export const FLAGS = {
   DE: stripes(["#000", "#DD0000", "#FFCE00"]),
 };
 const INDEX = { GER40: "DE", DE40: "DE", US100: "USD", US500: "USD", US30: "USD", STX50: "EUR", EU50: "EUR", UK100: "GBP", JP225: "JPY" };
-const METAL = { XAU: ["#F6D365", "#C9971C", "Au"], XAG: ["#E9EDF2", "#9AA3AD", "Ag"], XPT: ["#E3E6EA", "#7F8893", "Pt"] };
+const METAL = { XAU: ["#F6D365", "#C9971C"], XAG: ["#E9EDF2", "#9AA3AD"], XPT: ["#E3E6EA", "#7F8893"] };
 
 const svg = body => `<svg viewBox="0 0 20 20" aria-hidden="true">${body}</svg>`;
 const disc = (body, cls = "") => `<span class="picon__disc ${cls}">${svg(body)}</span>`;
@@ -29,8 +29,8 @@ const disc = (body, cls = "") => `<span class="picon__disc ${cls}">${svg(body)}<
 export function pairIconHtml(pair) {
   const p = (pair || "").toUpperCase();
   if (METAL[p]) {
-    const [hi, lo, sym] = METAL[p];
-    return disc(`<defs><linearGradient id="m${sym}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></linearGradient></defs><rect width="20" height="20" fill="url(#m${sym})"/><text x="10" y="13.6" text-anchor="middle" font-size="8.5" font-weight="800" font-family="system-ui,sans-serif" fill="rgba(0,0,0,.55)">${sym}</text>`);
+    const [hi, lo] = METAL[p];
+    return disc(`<defs><linearGradient id="m${p}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></linearGradient></defs><rect width="20" height="20" fill="url(#m${p})"/><text x="10" y="12.4" text-anchor="middle" font-size="6.2" font-weight="800" letter-spacing="-.2" font-family="system-ui,sans-serif" fill="rgba(0,0,0,.62)">${p}</text>`);
   }
   if (INDEX[p]) return disc(FLAGS[INDEX[p]]);
   const [a, b] = /^[A-Z]{6}$/.test(p) ? [p.slice(0, 3), p.slice(3)] : [];

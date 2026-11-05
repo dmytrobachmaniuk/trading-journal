@@ -22,15 +22,26 @@ async function collect(env) {
   return weeks;
 }
 
-// every source at once; one that fails or is slow is skipped
+// every source at once. A source that fails, is slow or rate-limits (FinancialJuice, FXStreet from
+// Cloudflare's network now and then) falls back to its last good answer, kept for 12 hours.
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 async function live() {
-  const lists = await Promise.all(SOURCES.map(async s => {
+  const cache = caches.default;
+  const results = await Promise.all(SOURCES.map(async s => {
+    const key = new Request("https://space-news.internal/last/" + s.id);
     try {
-      const r = await fetch(s.url, { headers: { "user-agent": "Mozilla/5.0 (compatible; space-journal news page)" }, cache: "no-store", signal: AbortSignal.timeout(6000) });
-      return r.ok ? parseRss(await r.text(), s.id) : [];
-    } catch { return []; }
+      const r = await fetch(s.url, { headers: { "user-agent": UA, accept: "application/rss+xml, application/xml, text/xml" }, cache: "no-store", signal: AbortSignal.timeout(6000) });
+      const items = r.ok ? parseRss(await r.text(), s.id) : [];
+      if (items.length) {
+        await cache.put(key, new Response(JSON.stringify(items), { headers: { "cache-control": "public, max-age=43200" } }));
+        return { items, ok: true };
+      }
+    } catch {}
+    const last = await cache.match(key);
+    return { items: last ? await last.json() : [], ok: false, stale: !!last };
   }));
-  return { at: new Date().toISOString(), sources: SOURCES.map((s, i) => ({ id: s.id, name: s.name, ok: lists[i].length > 0 })), items: mergeLive(lists) };
+  return { at: new Date().toISOString(), sources: SOURCES.map((s, i) => ({ id: s.id, name: s.name, ok: results[i].ok, stale: results[i].stale || false })),
+    items: mergeLive(results.map(r => r.items)) };
 }
 
 function cors(req) {

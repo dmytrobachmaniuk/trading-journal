@@ -103,6 +103,16 @@ export async function getShot(tradeId, slot) {
 // the trader's strategy notes (spec 007): one index document, pictures one per document
 export async function getStrategy() { const s = await getDoc(ref("strategy", "index")); return s.exists() ? s.data() : null; }
 export async function getStrategyImage(id) { const s = await getDoc(ref("strategyImages", id)); return s.exists() ? s.data() : null; }
+export const saveStrategy = index => quiet(setDoc(ref("strategy", "index"), index));
+export const saveStrategyImage = (id, img) => quiet(setDoc(ref("strategyImages", id), img));
+export const deleteStrategyImage = id => quiet(deleteDoc(ref("strategyImages", id)));
+export const newStrategyImageId = () => newId("strategyImages");
+
+// an account's certificates (passed challenge, payout): one picture per document, ids kept on the account
+export const newCertificateId = () => newId("certificates");
+export const saveCertificate = (id, img) => quiet(setDoc(ref("certificates", id), img));
+export const deleteCertificate = id => quiet(deleteDoc(ref("certificates", id)));
+export async function getCertificate(id) { const s = await getDoc(ref("certificates", id)); return s.exists() ? s.data() : null; }
 
 // owner's integration keys (Gemini, Twelve Data, candle proxy); owner-only like all user data
 let keysCache = null;

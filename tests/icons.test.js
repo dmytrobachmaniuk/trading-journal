@@ -24,7 +24,7 @@ test("indices show their country, metals a coin, the rest their letters", () => 
   assert.ok(pairIconHtml("GER40").includes(FLAGS.DE));
   assert.ok(pairIconHtml("US500").includes(FLAGS.USD));
   assert.ok(pairIconHtml("STX50").includes(FLAGS.EUR));
-  assert.match(pairIconHtml("XAU"), />Au</);
+  assert.match(pairIconHtml("XAU"), />XAU</, "the coin carries the whole symbol");
   assert.match(pairIconHtml("BTC"), />BT</);
   assert.match(pairIconHtml(null), />\?</);
 });

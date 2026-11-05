@@ -62,7 +62,7 @@ function filterMenu(ctx, news) {
   const btn = h("button", { type: "button", class: "fb fb--filters" + (n ? " is-set" : ""), "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => {
     const panel = h("div", { class: "fpanel" });
     const draw = () => panel.replaceChildren(...groups.map(([k, label, opts]) => h("div", { class: "fpanel__group" }, h("span", { class: "t-label" }, label),
-      h("div", { class: "seg" }, opts.map(([v, l]) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String((ui[k] || "") === v),
+      h("div", { class: "seg seg--block" }, opts.map(([v, l]) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String((ui[k] || "") === v),
         onclick: () => { ui[k] = v; draw(); ctx.redraw(); } }, l))))),
       h("div", { class: "fpanel__foot" }, h("button", { type: "button", class: "btn btn--quiet btn--sm", disabled: !groups.some(([k]) => ui[k]),
         onclick: () => { for (const [k] of groups) ui[k] = ""; draw(); ctx.redraw(); } }, "Reset")));

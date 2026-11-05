@@ -45,7 +45,7 @@ function theme(ctx) {
   const cur = document.documentElement.dataset.theme || "system";
   const opt = (k, label, ic) => h("button", { class: "seg__opt", role: "radio", "aria-checked": String(cur === k), onclick: () => ctx.setTheme(k) }, ic && icon(ic, "i--16"), label);
   return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Theme"),
-    h("div", { class: "seg", role: "radiogroup", "aria-label": "Theme", style: "width: min(320px, 100%)" }, opt("light", "Light", "sun"), opt("dark", "Dark", "moon"), opt("system", "System")));
+    h("div", { class: "seg", role: "radiogroup", "aria-label": "Theme", style: "align-self: flex-start" }, opt("light", "Light", "sun"), opt("dark", "Dark", "moon"), opt("system", "System")));
 }
 
 function tfs(ctx) {
@@ -65,26 +65,41 @@ function tfs(ctx) {
         : h("button", { class: "chip chip--more", onclick: () => { addingTf = true; ctx.refresh(); setTimeout(() => document.querySelector('[aria-label="New timeframe"]')?.focus()); } }, icon("plus", "i--16"), "Add")));
 }
 
-// keys stay in the owner's own Firestore doc; Gemini's key should be limited to this site's address
+// keys stay in the owner's own Firestore doc; Gemini's key should be limited to this site's address.
+// One card per service, each with its state and its own Save.
 function integrations() {
-  const box = h("div", { class: "list" }, h("div", { class: "srow" }, h("span", { class: "srow__sub" }, "Loading…")));
+  const box = h("div", { class: "vstack", style: "gap: 16px" }, h("p", { class: "t-small c-3" }, "Loading…"));
   getKeys().then(k => {
-    const v = { gemini: k.gemini || "", twelve: k.twelve || "", capKey: k.capKey || "", capEmail: k.capEmail || "", capPass: k.capPass || "" };
     const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
-    const field = (key, title, sub, ph, type = "password") => h("div", { class: "srow", style: "flex-wrap: wrap; padding: 12px 8px 12px 16px; gap: 8px 12px; align-items: flex-start" },
-      h("span", { class: "srow__main", style: "min-width: 200px" }, h("span", { class: "srow__title" }, title, v[key] ? h("span", { class: "badge badge--ongoing", style: "margin-left: 8px" }, "set") : null), h("span", { class: "srow__sub" }, sub)),
-      h("span", { class: "input-wrap input-wrap--sm", style: "flex: 1 1 220px" }, h("input", { class: "input", type, value: v[key], placeholder: ph, autocomplete: "off", spellcheck: false, "aria-label": title, oninput: e => v[key] = e.target.value.trim() })));
-    const save = h("button", { class: "btn btn--secondary", onclick: () => { saveKeys({ ...k, ...v }); try { localStorage.removeItem("gemini-model-v2"); localStorage.removeItem("gemini-models-v2"); localStorage.removeItem("gemini-no-free"); } catch {} toast("Integrations saved"); } }, "Save");
+    const card = (title, about, fields, done) => {
+      const v = Object.fromEntries(fields.map(f => [f.key, k[f.key] || ""]));
+      const ok = done(k);
+      return h("section", { class: "icard" },
+        h("div", { class: "icard__head" }, h("h3", { class: "icard__title" }, title),
+          h("span", { class: "badge " + (ok ? "badge--live" : "badge--notstarted") }, ok ? "Connected" : "Not set")),
+        h("p", { class: "t-small c-2", style: "margin: 0" }, ...[about].flat()),
+        ...fields.map(f => h("label", { class: "field" }, h("span", { class: "field__label" }, f.label),
+          h("span", { class: "input-wrap input-wrap--sm" }, h("input", { class: "input", type: f.type || "password", value: v[f.key], placeholder: f.ph || "", autocomplete: "off", spellcheck: false, oninput: e => v[f.key] = e.target.value.trim() })))),
+        h("div", { class: "icard__foot" }, h("button", { class: "btn btn--secondary btn--sm", onclick: () => {
+          Object.assign(k, v); saveKeys({ ...k });
+          if ("gemini" in v) try { localStorage.removeItem("gemini-model-v2"); localStorage.removeItem("gemini-models-v2"); localStorage.removeItem("gemini-no-free"); } catch {}
+          toast(title + " saved");
+        } }, "Save")));
+    };
     box.replaceChildren(
-      field("gemini", "Gemini API key", ["Reads entry, stop and take from a screenshot. Get it at ", link("https://aistudio.google.com/apikey", "aistudio.google.com/apikey"), " → Create API key."], "AIza…"),
-      field("capKey", "Capital.com API key", ["Candles for GER40, US100, US500, gold and forex. Free demo account at ", link("https://capital.com", "capital.com"),
-        "; turn on two-factor authentication, then Settings → API integrations → Generate new key."], "API key"),
-      field("capEmail", "Capital.com email", "The email you sign in to Capital.com with", "you@example.com", "email"),
-      field("capPass", "Capital.com API key password", "The custom password you set while generating the key (not your account password)", "API key password"),
-      field("twelve", "Twelve Data key", ["Optional: forex candles from ", link("https://twelvedata.com/apikey", "twelvedata.com"), " when Capital.com is not set."], "optional"),
-      h("div", { class: "srow", style: "justify-content: flex-end" }, save));
+      card("Gemini", ["Reads entry, stop and take from a screenshot. Free key at ", link("https://aistudio.google.com/apikey", "aistudio.google.com/apikey"), "."],
+        [{ key: "gemini", label: "API key", ph: "AIza…" }], k => !!k.gemini),
+      card("Capital.com", ["Candles for the chart and drawn screenshots: GER40, US100, US500, gold, forex. Free demo account at ", link("https://capital.com", "capital.com"),
+        "; turn on two-factor authentication, then Settings → API integrations → Generate new key."],
+        [{ key: "capKey", label: "API key" }, { key: "capEmail", label: "Email you sign in with", type: "email", ph: "you@example.com" }, { key: "capPass", label: "API key password (set when generating the key)" }],
+        k => !!(k.capKey && k.capEmail && k.capPass)),
+      card("Twelve Data", ["Optional forex candles when Capital.com is not set. Key at ", link("https://twelvedata.com/apikey", "twelvedata.com"), "."],
+        [{ key: "twelve", label: "API key", ph: "optional" }], k => !!k.twelve),
+      h("section", { class: "icard" }, h("div", { class: "icard__head" }, h("h3", { class: "icard__title" }, "Forex Factory news"),
+        h("span", { class: "badge " + (newsReady ? "badge--live" : "badge--notstarted") }, newsReady ? "Connected" : "Not set")),
+        h("p", { class: "t-small c-2", style: "margin: 0" }, "The calendar and live headlines come from Space's own news service; nothing to set up. Turn news on trades on or off in General.")));
   });
-  return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Integrations"), box);
+  return box;
 }
 
 // draws pictures from the candles into every empty screenshot slot of trades that have a position
@@ -121,8 +136,7 @@ function news(ctx) {
 }
 
 function data(ctx) {
-  return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Data"),
-    h("div", { class: "list" },
+  return h("div", { class: "list" },
       h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
         h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Export everything"), h("span", { class: "srow__sub" }, "One JSON file · trades, accounts, payouts, settings")),
         h("button", { class: "btn btn--secondary", onclick: async e => {
@@ -137,11 +151,34 @@ function data(ctx) {
       fillRow(ctx),
       h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
         h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Signed in with Google"), h("span", { class: "srow__sub" }, ctx.user.email)),
-        h("button", { class: "btn btn--quiet", onclick: () => ctx.signOut() }, icon("logout"), "Sign out"))));
+        h("button", { class: "btn btn--quiet", onclick: () => ctx.signOut() }, icon("logout"), "Sign out")));
 }
 
-export function render(ctx) {
+// the strategy is written right on its page; this section only points there
+function strategySettings() {
+  return h("section", { class: "icard" },
+    h("div", { class: "icard__head" }, h("h3", { class: "icard__title" }, "Your strategy")),
+    h("p", { class: "t-small c-2", style: "margin: 0" }, "Write and change it on the Strategy page: press Edit, click any text to change it, add topics from the list on the right, paste chart pictures with Ctrl+V. Everything saves on its own."),
+    h("div", { class: "icard__foot" }, h("a", { class: "btn btn--primary btn--sm", href: "#/strategy/edit" }, icon("settings", "i--16"), "Edit strategy")));
+}
+
+// sections, each at its own address (#/settings/pairs …); General is the default
+const TABS = [
+  ["general", "General", "settings", ctx => h("div", { class: "vstack", style: "gap: 32px" }, theme(ctx), tfs(ctx), newsReady && news(ctx))],
+  ["pairs", "Pairs", "star", ctx => pairs(ctx)],
+  ["strategy", "Strategy", "book", () => strategySettings()],
+  ["integrations", "Integrations", "cloud-off", () => integrations()],
+  ["data", "Data & account", "download", ctx => data(ctx)],
+];
+
+export function render(ctx, { tab } = {}) {
+  const cur = TABS.find(t => t[0] === tab) || TABS[0];
   return h("div", null,
     h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Settings")),
-    h("div", { class: "settings-grid" }, pairs(ctx), h("div", { class: "vstack", style: "gap: 32px" }, theme(ctx), tfs(ctx), newsReady && news(ctx), integrations(), data(ctx))));
+    h("div", { class: "settings-layout" },
+      h("nav", { class: "settings-nav", "aria-label": "Settings sections" }, TABS.map(([id, label, ic]) =>
+        h("a", { class: "settings-nav__item", href: "#/settings/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ic, "i--16"), label))),
+      h("div", { class: "settings-body" }, cur[3](ctx))));
 }
+
+

@@ -1,6 +1,7 @@
-import { h, icon, money, pct, tone, rrFixed, dayMon, fullDate, toast, isoToday, STATUS, BADGE, DIR } from "../ui.js";
+import { h, icon, pairIcon, money, pct, tone, rrFixed, dayMon, fullDate, toast, isoToday, STATUS, BADGE, DIR } from "../ui.js";
 import { stats, balance } from "../calc.js";
-import { newId, saveAccount, deleteAccount, saveTrade } from "../db.js";
+import { newId, saveAccount, deleteAccount, saveTrade, newCertificateId, saveCertificate, deleteCertificate, getCertificate } from "../db.js";
+import { compress, imageFrom } from "../images.js";
 import { dropdown, selectField, dateField } from "../controls.js";
 
 let mode = "relevant", archiveOpen = false;
@@ -95,7 +96,7 @@ function page(ctx, a) {
         h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "Trades"),
           h("a", { class: "btn btn--quiet btn--sm", href: "#/journal", onclick: () => Object.assign(ctx.ui, { accountId: a.id, period: "all" }) }, "Open in Journal", icon("arrow-r", "i--16"))),
         own.length ? h("div", { class: "list" }, [...own].reverse().slice(0, 30).map(t => h("a", { class: "trow trow--acct", href: "#/trade/" + t.id },
-          h("span", { class: "trow__num" }, t.n), h("span", { class: "trow__pair", style: "font-size: 15px" }, t.pair || "—"),
+          h("span", { class: "trow__num" }, t.n), h("span", { class: "trow__pair pairname", style: "font-size: 15px" }, pairIcon(t.pair, 18), t.pair || "—"),
           h("span", { class: "trow__dir hide-sm" }, icon(t.dir, "i--16"), DIR[t.dir]),
           h("span", { class: "t-small c-3 num" }, dayMon(t.open) + (t.tf ? " · " + t.tf : "")),
           h("span", { class: "num cell-r c-2 hide-sm" }, rrFixed(t.rr)),
@@ -113,12 +114,51 @@ function page(ctx, a) {
             payDate(),
             h("span", { class: "input-wrap input-wrap--sm" }, h("span", { class: "input-wrap__affix" }, "$"),
               h("input", { class: "input input--num", inputMode: "decimal", placeholder: "Amount", "aria-label": "Payout amount", oninput: e => { pay.amount = +e.target.value.replace(",", "."); addBtn.disabled = !(pay.amount > 0); } })),
-            addBtn)))),
+            addBtn)),
+        certificates(a))),
     h("div", { style: "margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line)" },
       h("button", { class: "btn btn--danger", style: "margin-left: -12px", onclick: () => {
         if (own.length) return toast("Move or delete its trades first", "err");
         if (confirm("Delete this account?")) { deleteAccount(a.id); ctx.go("#/accounts"); }
       } }, icon("trash"), "Delete account")));
+}
+
+// the account's certificates beside its payouts: upload or paste a picture, open it full size, remove it
+function certificates(a) {
+  const ids = a.certs || [];
+  const add = async file => {
+    try { const id = newCertificateId(); await saveCertificate(id, { ...(await compress(file)), accountId: a.id, addedAt: new Date().toISOString() }); saveAccount({ ...a, certs: [...ids, id] }); toast("Certificate added"); }
+    catch (e) { toast(e.message, "err"); }
+  };
+  const thumb = id => {
+    const box = h("button", { type: "button", class: "cert is-loading", "aria-label": "Open certificate" });
+    getCertificate(id).then(c => {
+      box.classList.remove("is-loading");
+      if (!c) return box.replaceChildren(h("span", { class: "t-small c-3" }, "Missing"));
+      box.onclick = () => zoom(c.data);
+      box.replaceChildren(h("img", { src: c.data, alt: "Certificate", decoding: "async" }),
+        h("span", { class: "cert__x", role: "button", "aria-label": "Remove certificate", onclick: e => {
+          e.stopPropagation();
+          if (!confirm("Remove this certificate?")) return;
+          deleteCertificate(id); saveAccount({ ...a, certs: ids.filter(x => x !== id) });
+        } }, icon("x", "i--16")));
+    });
+    return box;
+  };
+  return h("section", { class: "certs", tabIndex: 0, "aria-label": "Certificates, paste a picture here", onpaste: e => { const f = imageFrom(e.clipboardData); if (f) { e.preventDefault(); add(f); } } },
+    h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "Certificates"),
+      h("label", { class: "btn btn--quiet btn--sm" }, icon("upload", "i--16"), "Add",
+        h("input", { type: "file", accept: "image/*", hidden: true, onchange: e => e.target.files[0] && add(e.target.files[0]) }))),
+    ids.length ? h("div", { class: "certs__grid" }, ids.map(thumb))
+      : h("p", { class: "t-small c-3", style: "margin: 0" }, "Passed a phase or got paid? Add the certificate: upload it or click here and paste with Ctrl+V."));
+}
+
+function zoom(src) {
+  const close = () => { layer.remove(); removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  const layer = h("div", { class: "strat__zoom", role: "dialog", "aria-label": "Certificate", onclick: close }, h("img", { src, alt: "" }),
+    h("button", { type: "button", class: "strat__close", "aria-label": "Close" }, icon("x")));
+  addEventListener("keydown", onKey); document.body.append(layer);
 }
 
 export function render(ctx, { id }) {

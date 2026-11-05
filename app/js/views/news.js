@@ -51,7 +51,8 @@ function drawCalendar(ctx, data) {
 function drawLive(ctx, data) {
   if (!data) return liveBox.replaceChildren(h("p", { class: "t-small c-3" }, "Loading…"));
   if (!data.items?.length) return liveBox.replaceChildren(h("p", { class: "t-small c-3" }, "Headlines are unavailable right now."));
-  const down = (data.sources || []).filter(s => !s.ok).map(s => s.name), pairs = watched(ctx);
+  // a source without fresh news but with a recent copy is not worth a warning
+  const down = (data.sources || []).filter(s => !s.ok && !s.stale).map(s => s.name), pairs = watched(ctx);
   const fresh = recent(data.items, LIVE_HOURS);
   const items = ui.liveMine ? liveFor(fresh, pairs) : fresh.map(i => ({ ...i, pairs: pairsInHeadline(i.title, pairs) }));
   liveBox.replaceChildren(

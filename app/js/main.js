@@ -29,7 +29,9 @@ const ROUTES = [
   [/^#\/accounts\/(.+)$/, () => accounts, m => ({ id: m[1] })],
   [/^#\/accounts$/, () => accounts, () => ({})],
   [/^#\/settings$/, () => settings, () => ({})],
+  [/^#\/settings\/(\w+)$/, () => settings, m => ({ tab: m[1] })],
   [/^#\/strategy$/, () => strategy, () => ({})],
+  [/^#\/strategy\/edit$/, () => strategy, () => ({ edit: true })],
   [/^#\/news$/, () => newsView, () => ({})],
   [/.*/, () => journal, () => ({})],
 ];
