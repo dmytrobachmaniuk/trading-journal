@@ -4,7 +4,7 @@ import { normalize, weekKey, merge, weeksBetween } from "../workers/news/ff.js";
 
 // trades are on the broker's wall clock; pin the zone the owner trades in
 process.env.TZ = "Europe/Kiev";
-const { currenciesFor, tradeNews, covered, newsIndex, newsPrefs } = await import("../app/js/news.js");
+const { currenciesFor, tradeNews, covered, newsIndex, newsPrefs, pairsInHeadline, liveFor } = await import("../app/js/news.js");
 
 const feed = [
   { title: "Non-Farm Employment Change", country: "USD", date: "2026-11-06T08:30:00-05:00", impact: "High", forecast: "110K", previous: "254K" },
@@ -94,4 +94,34 @@ test("news is off until turned on, High only by default", () => {
   assert.deepEqual(newsPrefs({ news: { on: true } }, true), { on: true, impact: 3 });
   assert.deepEqual(newsPrefs({ news: { on: true, impact: 2 } }, true), { on: true, impact: 2 });
   assert.equal(newsPrefs({ news: { on: true } }, false).on, false, "without a deployed Worker news stays off");
+});
+
+const mine = ["EURUSD", "XAU", "GER40"];
+const about = t => pairsInHeadline(t, mine);
+
+test("a headline belongs to the pairs whose instrument or currencies it names", () => {
+  assert.deepEqual(about("Gold extends recovery amid post-election volatility"), ["XAU"]);
+  assert.deepEqual(about("DAX hits a record high"), ["GER40"]);
+  assert.deepEqual(about("Fed's Powell: no hurry to cut"), ["EURUSD", "XAU"], "dollar news moves gold too");
+  assert.deepEqual(about("ECB's Zigman: Rather big chance rates will be raised in December"), ["EURUSD", "GER40"], "the ECB moves the DAX");
+  assert.deepEqual(about("EUR/USD climbs to 1.17"), ["EURUSD", "XAU"], "an exchange rate is not index news");
+});
+
+test("other dollars, the EU as a body and unwatched currencies do not count", () => {
+  assert.deepEqual(about("Australian Dollar steadies above 0.7000"), []);
+  assert.deepEqual(about("EU Commission disburses €4.36b to Ukraine"), []);
+  assert.deepEqual(about("British Pound: Supported by BoE hike expectations"), []);
+  assert.deepEqual(about("Eurostar timetable changes"), [], "whole words only");
+});
+
+test("the live feed keeps headlines about the chosen pairs and Trump's market-moving posts", () => {
+  const items = [
+    { title: "Gold slips as yields rise", src: "fxstreet", hot: false },
+    { title: "Oman and Iran discuss Hormuz", src: "financialjuice", hot: false },
+    { title: "Tariffs on Europe start Monday!", src: "truth", hot: true },
+    { title: "Happy birthday to a great American", src: "truth", hot: false },
+  ];
+  const out = liveFor(items, mine);
+  assert.deepEqual(out.map(i => i.title), ["Gold slips as yields rise", "Tariffs on Europe start Monday!"]);
+  assert.deepEqual(out[0].pairs, ["XAU"]);
 });

@@ -1,11 +1,8 @@
 // Economic news around trades (spec 009): Forex Factory events collected by the space-news Worker.
 // The pure part (currencies, the window of a trade) is tested; the loader caches what it fetched.
 import { utcToWall } from "./candles.js";
-import { newsApi as prodApi } from "./config.js";
-import { LOCAL } from "./env.js";
+import { newsApi } from "./config.js";
 
-// locally the Worker runs under `wrangler dev`
-const newsApi = LOCAL ? "http://127.0.0.1:8787" : prodApi;
 // the option exists only once the Worker is deployed
 export const newsReady = !!newsApi;
 
@@ -14,6 +11,36 @@ const INDEX_CUR = { XAU: ["USD"], XAG: ["USD"], US100: ["USD"], US500: ["USD"], 
 
 // the currencies whose news moves a pair
 export const currenciesFor = pair => INDEX_CUR[pair] || (/^[A-Z]{6}$/.test(pair || "") ? [pair.slice(0, 3), pair.slice(3)] : []);
+
+// headline words per currency and per instrument (spec 010): a live headline belongs to a pair when it
+// names the instrument or one of the currencies that move it, so dollar news shows for gold too
+const CUR_WORDS = {
+  USD: "usd|(?<!(australian|canadian|zealand|aussie|kiwi|singapore|hong kong|taiwan) )dollar|greenback|dxy|fed|fomc|powell|treasur(y|ies)|wall street|us (cpi|ppi|pce|gdp|jobs|jobless|nfp|payrolls|inflation|yields?|retail sales|economy)|non-?farm|payrolls|jolts|ism",
+  EUR: "eur|euro|eurozone|euro area|ecb|lagarde",
+  GBP: "gbp|pound|sterling|cable|boe|bailey|uk|britain|british",
+  JPY: "jpy|yen|boj|ueda|japan(ese)?",
+  CHF: "chf|franc|snb|swiss",
+  CAD: "cad|loonie|boc|macklem|canada|canadian",
+  AUD: "aud|aussie|rba|australia(n)?",
+  NZD: "nzd|kiwi|rbnz|new zealand",
+};
+const PAIR_WORDS = {
+  XAU: "gold|xau|bullion|precious metals?", XAG: "silver|xag", GER40: "dax|ger40|de40|german(y)?|bund",
+  US100: "nasdaq|us100|nq|tech stocks", US500: "s&p( 500)?|spx|us500|stocks", US30: "dow|us30", STX50: "stoxx|stx50|eu50", UK100: "ftse|uk100",
+};
+// an index follows its central bank and economy, not its currency's exchange rate
+const CB_WORDS = { USD: "fed|fomc|powell|us (cpi|gdp|jobs|nfp|payrolls|inflation)|non-?farm|payrolls", EUR: "ecb|lagarde|eurozone|euro area", GBP: "boe|bailey", JPY: "boj|ueda" };
+const INDEX = new Set(["GER40", "US100", "US500", "US30", "STX50", "UK100", "JP225"]);
+const wordsRe = {};
+const pairRe = pair => wordsRe[pair] ||= new RegExp(`\\b(${[PAIR_WORDS[pair], ...currenciesFor(pair).map(c => (INDEX.has(pair) ? CB_WORDS : CUR_WORDS)[c])].filter(Boolean).join("|")}|${(pair || "").replace(/^(...)(...)$/, "$1/?$2")})\\b`, "i");
+
+// the pairs among `pairs` a headline is about
+export const pairsInHeadline = (title, pairs) => pairs.filter(p => pairRe(p).test(title));
+
+// the live feed for chosen pairs: headlines about them, plus market-moving posts from Trump
+export function liveFor(items, pairs) {
+  return items.map(i => ({ ...i, pairs: pairsInHeadline(i.title, pairs) })).filter(i => i.pairs.length || (i.src === "truth" && i.hot));
+}
 
 // a trade's events: from `before` hours ahead of the open to the close, at `minImpact` or above;
 // each with its wall-clock time and whether it fell inside the position. Without times the trade's
@@ -56,6 +83,9 @@ export function loadNews(from, to) {
     .catch(e => { cache.delete(key); return { since: null, events: [], error: e.message }; }));
   return cache.get(key);
 }
+
+// the latest headlines for the News page (spec 010); null when they cannot be had
+export const loadLive = () => newsApi ? fetch(`${newsApi}/live`).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
 
 // everything from about 14 months back to next week, loaded once; `onReady` runs when it arrives
 let all = null, allP = null;

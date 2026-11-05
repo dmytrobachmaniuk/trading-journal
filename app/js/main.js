@@ -7,6 +7,7 @@ import * as statsView from "./views/stats.js";
 import * as accounts from "./views/accounts.js";
 import * as settings from "./views/settings.js";
 import * as strategy from "./views/strategy.js";
+import * as newsView from "./views/news.js";
 
 const root = document.getElementById("root");
 // app context handed to every view
@@ -27,9 +28,10 @@ const ROUTES = [
   [/^#\/accounts$/, () => accounts, () => ({})],
   [/^#\/settings$/, () => settings, () => ({})],
   [/^#\/strategy$/, () => strategy, () => ({})],
+  [/^#\/news$/, () => newsView, () => ({})],
   [/.*/, () => journal, () => ({})],
 ];
-const section = hash => hash.startsWith("#/stats") ? "stats" : hash.startsWith("#/accounts") ? "accounts" : hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/strategy") ? "strategy" : hash.startsWith("#/trade") ? "trade" : "journal";
+const section = hash => hash.startsWith("#/stats") ? "stats" : hash.startsWith("#/accounts") ? "accounts" : hash.startsWith("#/settings") ? "settings" : hash.startsWith("#/strategy") ? "strategy" : hash.startsWith("#/news") ? "news" : hash.startsWith("#/trade") ? "trade" : "journal";
 
 // Light / Dark / System; System leaves the attribute off and follows the OS
 function setTheme(t) {
@@ -50,7 +52,7 @@ function buildShell() {
       h("a", { class: "sidenav__brand", href: "#/journal", title: "Journal" }, h("span", { class: "sidenav__logo", "aria-hidden": "true" }, icon("orbit")), "Space"),
       h("a", { class: "btn btn--primary btn--block", href: "#/trade/new", style: "margin-bottom: 12px" }, icon("plus"), "New trade", h("span", { class: "kbd" }, "N")),
       sn("journal", "Journal", "#/journal", "journal"), sn("stats", "Dashboard", "#/stats", "dash"),
-      sn("accounts", "Accounts", "#/accounts", "wallet"), sn("strategy", "Strategy", "#/strategy", "book"), sn("settings", "Settings", "#/settings", "settings")),
+      sn("accounts", "Accounts", "#/accounts", "wallet"), sn("news", "News", "#/news", "news"), sn("strategy", "Strategy", "#/strategy", "book"), sn("settings", "Settings", "#/settings", "settings")),
     h("div", { style: "flex: 1; min-width: 0" }, main),
     h("nav", { class: "bottombar", "aria-label": "Main" },
       bb("journal", "Journal", "#/journal", "journal"), bb("stats", "Dashboard", "#/stats", "dash"),
