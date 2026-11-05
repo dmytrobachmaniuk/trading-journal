@@ -5,7 +5,7 @@
 // Times are the broker's wall clock (the browser's time zone), stored as if UTC so the chart
 // axis reads exactly like the broker and the TradingView screenshots.
 // On localhost without keys a deterministic demo series stands in, so the chart can be tested.
-import { LOCAL } from "./db.js";
+import { LOCAL } from "./env.js";
 
 export const TF_MIN = { M1: 1, M5: 5, M15: 15, M30: 30, H1: 60, H4: 240, D1: 1440, W1: 10080 };
 const TD_INTERVAL = { M1: "1min", M5: "5min", M15: "15min", M30: "30min", H1: "1h", H4: "4h", D1: "1day", W1: "1week" };

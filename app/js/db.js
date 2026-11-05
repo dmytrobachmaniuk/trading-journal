@@ -9,8 +9,11 @@ import {
   doc, collection, onSnapshot, setDoc, deleteDoc, getDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 import { firebaseConfig } from "./config.js";
+import { LOCAL } from "./env.js";
+import { SLOTS } from "./shotplan.js";
 
-export const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+export { LOCAL };
+
 // installed to the home screen the app cannot carry a sign-in back from another domain (the phone keeps
 // its storage apart), so there it signs in through its own Hosting domain's /__/auth/handler
 const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -83,7 +86,7 @@ export const saveAccount = a => { const { id, ...data } = a; return quiet(setDoc
 export const deleteAccount = id => quiet(deleteDoc(ref("accounts", id)));
 export const saveLists = l => quiet(setDoc(ref("config", "lists"), l));
 
-export const SLOTS = ["exit", "htf", "ltf"];
+export { SLOTS };
 export async function deleteTrade(t) {
   const b = writeBatch(fs);
   b.delete(ref("trades", t.id));

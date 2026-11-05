@@ -38,7 +38,7 @@ export const dateLabel = fullDate;
 // "3 → 4 Nov", "30 Oct → 2 Nov", "4 Nov"
 export function range(open, close) {
   if (!close || close === open) return dayMon(open);
-  return open.slice(5, 7) === close.slice(5, 7) ? `${+open.slice(8, 10)} → ${dayMon(close)}` : `${dayMon(open)} → ${dayMon(close)}`;
+  return open.slice(0, 7) === close.slice(0, 7) ? `${+open.slice(8, 10)} → ${dayMon(close)}` : `${dayMon(open)} → ${dayMon(close)}`;
 }
 export const daysLabel = n => n === 0 ? "same day" : n === 1 ? "1 day" : n + " days";
 

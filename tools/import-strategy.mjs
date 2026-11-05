@@ -1,5 +1,7 @@
 // Copies the trading strategy from its published Notion page into Space (spec 007): the text of
 // each topic to users/<uid>/strategy/index, its chart examples to users/<uid>/strategyImages.
+// Topics: the "info" gallery (context, top-down analysis, risk, sessions, assets), the instruments
+// and the entry setups.
 // The stored copy is replaced on every run; Notion stays the source.
 //
 //   node tools/import-strategy.mjs --uid <uid> [--project journalfx-bchmnk]
@@ -7,6 +9,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import sharp from "sharp";
+import { plain, toBlocks, topicId, findDatabase } from "./notion-blocks.mjs";
 
 const args = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -27,16 +30,17 @@ const post = async (ep, body) => {
   return r.json();
 };
 const val = v => (v?.value && typeof v.value.value === "object" ? v.value.value : v?.value);
-const load = async id => Object.fromEntries(Object.entries((await post("loadPageChunk", { pageId: id, limit: 500, cursor: { stack: [] }, chunkNumber: 0, verticalColumns: false })).recordMap.block).map(([k, v]) => [k, val(v)]));
-const plain = p => (p || []).map(s => s[0]).join("");
-
-// Notion rich text → text with **bold**; page mentions become the mentioned page's title
-function rich(p, titles) {
-  return (p || []).map(([s, marks = []]) => {
-    const mention = marks.find(m => m[0] === "p");
-    if (mention) return titles[mention[1]] || "";
-    return marks.some(m => m[0] === "b") && s.trim() ? `**${s.trim()}**${s.endsWith(" ") ? " " : ""}` : s;
-  }).join("").replace(/\*\*\*\*/g, "");
+const chunk = id => post("loadPageChunk", { pageId: id, limit: 500, cursor: { stack: [] }, chunkNumber: 0, verticalColumns: false });
+const load = async id => Object.fromEntries(Object.entries((await chunk(id)).recordMap.block).map(([k, v]) => [k, val(v)]));
+// the pages of the first database on a page (its own or a linked view of another), in the view's order
+async function databaseRows(pageId) {
+  const rm = (await chunk(pageId)).recordMap, db = findDatabase(
+    Object.fromEntries(Object.entries(rm.block).map(([k, v]) => [k, val(v)])),
+    Object.fromEntries(Object.entries(rm.collection_view || {}).map(([k, v]) => [k, val(v)])), pageId);
+  if (!db) return [];
+  const q = await post("queryCollection", { collection: { id: db.collId, spaceId: db.spaceId }, collectionView: { id: db.viewId, spaceId: db.spaceId },
+    loader: { type: "reducer", reducers: { collection_group_results: { type: "results", limit: 100 } }, searchQuery: "", userTimeZone: "Europe/Kiev" } });
+  return (q.result?.reducerResults?.collection_group_results?.blockIds || []).map(id => [plain(val(q.recordMap.block[id])?.properties?.title), id]).filter(([t]) => t);
 }
 
 async function toWebp(src, blockId, spaceId) {
@@ -52,19 +56,8 @@ async function toWebp(src, blockId, spaceId) {
 }
 
 async function topic(id, title, titles) {
-  const blocks = await load(id), spaceId = blocks[id].space_id, out = [], images = [];
-  const walk = bid => {
-    const b = blocks[bid]; if (!b || b.alive === false) return;
-    const text = rich(b.properties?.title, titles).trim();
-    if (b.type === "image") { const src = plain(b.properties?.source) || b.format?.display_source; if (src) { out.push({ t: "img", id: bid }); images.push({ id: bid, src }); } }
-    else if (b.type === "bulleted_list" && text) out.push({ t: "li", text });
-    else if (b.type === "numbered_list" && text) out.push({ t: "ol", text });
-    else if (/header/.test(b.type) && text) out.push({ t: "h", text });
-    else if (b.type === "text" && text) out.push({ t: "p", text });
-    if (b.type !== "page" && b.type !== "collection_view_page") (b.content || []).forEach(walk);
-  };
-  (blocks[id].content || []).forEach(walk);
-  return { topic: { id: title.toLowerCase(), title, blocks: out }, images, spaceId };
+  const blocks = await load(id), { blocks: out, images } = toBlocks(blocks, id, titles);
+  return { topic: { id: topicId(title), title, blocks: out }, images, spaceId: blocks[id].space_id };
 }
 
 function firestore() {
@@ -100,15 +93,23 @@ async function main() {
   const ws = await load(WORKSPACE);
   const titles = Object.fromEntries(Object.entries(ws).map(([k, b]) => [k, plain(b?.properties?.title)]));
   const byTitle = Object.fromEntries(Object.entries(titles).filter(([k]) => ws[k]?.type === "page").map(([k, t]) => [t, k]));
+  // the "info" gallery on the workspace page, in its card order; a card that only holds a database
+  // of its own (notes) becomes a group of that database's pages
+  const info = [], extra = {};
+  for (const [t, id] of await databaseRows(WORKSPACE)) {
+    const rows = await databaseRows(id);
+    if (rows.length) { extra[t[0].toUpperCase() + t.slice(1)] = rows.map(([rt]) => rt); for (const [rt, rid] of rows) { byTitle[rt] = rid; titles[rid] = rt; } }
+    else { info.push([t, id]); byTitle[t] = id; titles[id] = t; }
+  }
   const { uid, token } = await signIn(), db = await firestore()(uid, token);
   await db.clear("strategyImages");
   const groups = [];
   let nImg = 0;
-  for (const [group, names] of Object.entries(GROUPS)) {
+  for (const [group, names] of Object.entries({ Info: info.map(([t]) => t), ...GROUPS, ...extra })) {
     const topics = [];
     for (const name of names) {
       if (!byTitle[name]) throw new Error(`no "${name}" page on the strategy workspace`);
-      const { topic: t, images, spaceId } = await topic(byTitle[name], name, titles);
+      const { topic: t, images, spaceId } = await topic(byTitle[name], name[0].toUpperCase() + name.slice(1), titles);
       for (const im of images) { await db.put("strategyImages", im.id, await toWebp(im.src, im.id, spaceId)); nImg++; }
       topics.push(t);
       console.log(`${name}: ${t.blocks.length} blocks, ${images.length} images`);

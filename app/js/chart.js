@@ -22,7 +22,7 @@ const isDark = () => document.documentElement.dataset.theme === "dark" ||
 const PRECISION = { EURUSD: 5, GBPUSD: 5, USDCHF: 5, NZDUSD: 5, USDCAD: 5, USDJPY: 3, XAU: 2, GER40: 1, US100: 1, US500: 1, STX50: 1 };
 
 // time (sec) ↔ fractional bar index; outside the data it extrapolates by one bar step
-function indexer(bars) {
+export function indexer(bars) {
   const t = bars.map(b => b.time), step = t.length > 1 ? t[1] - t[0] : 60;
   const toIdx = s => {
     if (s <= t[0]) return (s - t[0]) / step;
@@ -40,13 +40,13 @@ function indexer(bars) {
 }
 
 // logicalToCoordinate only answers whole bar indexes; interpolate between neighbours
-function xAt(chart, i) {
+export function xAt(chart, i) {
   const ts = chart.timeScale(), f = Math.floor(i), a = ts.logicalToCoordinate(f), b = ts.logicalToCoordinate(f + 1);
   return a == null || b == null ? null : a + (b - a) * (i - f);
 }
 
 // coordinateToLogical rounds to the nearest bar, which turns strokes into steps; this is the fractional inverse of xAt
-function idxAt(chart, x) {
+export function idxAt(chart, x) {
   const ts = chart.timeScale(), i = ts.coordinateToLogical(x);
   if (i == null) return null;
   const a = ts.logicalToCoordinate(i), b = ts.logicalToCoordinate(i + 1);
@@ -54,7 +54,7 @@ function idxAt(chart, x) {
 }
 
 // distance from point p to segment ab, in pixels
-function segDist(p, a, b) {
+export function segDist(p, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
   const k = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
   return Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy);
