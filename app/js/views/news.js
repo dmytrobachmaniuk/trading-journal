@@ -67,7 +67,12 @@ function drawLive(ctx, data) {
       : h("p", { class: "t-small c-3" }, `Nothing ${ui.liveMine ? "about your pairs " : ""}in the last ${LIVE_HOURS} hours.`));
 }
 
-async function refreshLive(ctx) { lastLive = await loadLive(); if (lastCtx === ctx) drawLive(ctx, lastLive); }
+// a failed refresh keeps the headlines already shown; with none yet it says the feed is down
+async function refreshLive(ctx) {
+  const got = await loadLive();
+  if (got) lastLive = got;
+  if (lastCtx === ctx) drawLive(ctx, lastLive || { items: [] });
+}
 
 export function unmount() { clearInterval(timer); timer = null; }
 

@@ -170,7 +170,7 @@ function draw() {
   const t = S.topicOf(index, topicId), group = index.groups.find(g => g.topics.some(x => x.id === topicId));
   const head = h("div", { class: "strat__head" },
     h("div", { class: "vstack", style: "gap: 4px; min-width: 0; flex: 1" },
-      h("span", { class: "t-label" }, "Strategy" + (group ? " · " + group.title : "")),
+      t ? h("span", { class: "t-label" }, "Strategy" + (group ? " · " + group.title : "")) : null,
       t ? (editing ? h("h1", { class: "strat__title", contentEditable: "true", onblur: e => { const v = e.target.textContent.trim(); if (v && v !== t.title) change(S.renameTopic(index, t.id, v)); },
         onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } }, t.title) : h("h1", { class: "strat__title" }, t.title))
         : h("h1", { class: "strat__title" }, "Strategy")),

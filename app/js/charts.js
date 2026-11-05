@@ -8,7 +8,13 @@ function s(tag, attrs, ...kids) {
   for (const k of kids.flat()) if (k != null) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
   return el;
 }
-const step = span => [1, 2, 2.5, 5, 10, 20, 25, 50].find(x => span / x <= 4) || 100;
+// a "nice" axis step giving about four lines, at any magnitude: a step capped at 100 made a
+// 1,000,000,000% curve draw ten million grid lines and froze the page
+export const step = span => {
+  if (!(span > 0) || !isFinite(span)) return 1;
+  const mag = 10 ** Math.floor(Math.log10(span / 4));
+  return [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => span / x <= 4) || 10 * mag;
+};
 
 // equity curve by trade: hairline grid, zero line, soft area, accent line, dot on the last point
 export function equity(points, { W = 628, H = 250 } = {}) {

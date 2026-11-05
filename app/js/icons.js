@@ -22,7 +22,7 @@ export const FLAGS = {
 const INDEX = { GER40: "DE", DE40: "DE", US100: "USD", US500: "USD", US30: "USD", STX50: "EUR", EU50: "EUR", UK100: "GBP", JP225: "JPY" };
 const METAL = { XAU: ["#F6D365", "#C9971C"], XAG: ["#E9EDF2", "#9AA3AD"], XPT: ["#E3E6EA", "#7F8893"] };
 
-const svg = body => `<svg viewBox="0 0 20 20" aria-hidden="true">${body}</svg>`;
+const svg = body => `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">${body}</svg>`;
 const disc = (body, cls = "") => `<span class="picon__disc ${cls}">${svg(body)}</span>`;
 
 // the icon's markup for a journal symbol, or a neutral disc with its first letters

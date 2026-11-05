@@ -371,6 +371,7 @@ export function render(ctx, { id }) {
   function problem() {
     if (!d.pair) return "Pick a pair to start";
     if (d.rr === "" || isNaN(+d.rr)) return "Enter RR to save";
+    if (Math.abs(+d.rr) > 100) return "RR must be between −100 and 100";
     if (!d.open) return "Pick the open date";
     if (d.close && d.close < d.open) return "Close date is before open";
     if (!(+d.risk > 0 && +d.risk <= 10)) return "Risk must be 0–10%";

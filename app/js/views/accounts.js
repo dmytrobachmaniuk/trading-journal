@@ -90,7 +90,7 @@ function page(ctx, a) {
       h("button", { class: "btn btn--quiet btn--sm", onclick: () => {
         if (!confirm(`Move ${loose.length} trades without an account to ${a.name}?`)) return;
         loose.forEach(t => saveTrade({ ...t, accountId: a.id })); toast(`${loose.length} trades moved to ${a.name}`);
-      } }, "Assign to " + a.name, icon("arrow-r", "i--16"))) : null,
+      } }, h("span", { class: "ellipsis" }, "Assign to " + a.name), icon("arrow-r", "i--16"))) : null,
     h("div", { class: "acct-grid2" },
       h("section", null,
         h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "Trades"),
