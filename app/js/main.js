@@ -13,9 +13,11 @@ const root = document.getElementById("root");
 // app context handed to every view
 const ctx = {
   user: null, accounts: {}, trades: [], lists: null, rich: [],
-  ui: { period: "quarter", from: "", to: "", accountId: "", pair: "", dir: "", result: "", group: "month", closed: {}, moreFilters: false },
+  ui: { period: "quarter", from: "", to: "", accountId: "", pair: "", dir: "", result: "", news: "", group: "month", view: "list", closed: {} },
   go: hash => { location.hash = hash; },
   refresh: () => render(),
+  // re-render in place, keeping the scroll position (filters changed inside an open panel)
+  redraw: () => render(true),
   signOut: () => signOut(),
   setTheme,
 };

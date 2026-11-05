@@ -40,6 +40,9 @@ function popover(anchor, panel, { onclose, label } = {}) {
   return close;
 }
 
+// any panel under a trigger (a sheet on phones); returns close()
+export const openPanel = (anchor, panel, { label, onclose } = {}) => popover(anchor, panel, { label, onclose });
+
 // listbox menu: options [[value, label, sub?]]
 export function openMenu(anchor, { options, value, onpick, label }) {
   let idx = Math.max(0, options.findIndex(o => o[0] === value));

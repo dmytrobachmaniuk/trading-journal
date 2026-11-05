@@ -1,4 +1,4 @@
-import { h, icon, range, pct, rr, money, tone, toast, daysLabel, RESULT, DIR, isoToday } from "../ui.js";
+import { h, icon, pairIcon, range, pct, rr, money, tone, toast, daysLabel, RESULT, DIR, isoToday } from "../ui.js";
 import { enrich, days } from "../calc.js";
 import { newId, saveTrade, deleteTrade, saveShot, deleteShot, getShot, getKeys, SLOTS } from "../db.js";
 import { getCandles, wallToSec, secToWall, TF_MIN } from "../candles.js";
@@ -100,8 +100,8 @@ export function render(ctx, { id }) {
   if (d.pair && !watch.includes(d.pair) && !others.includes(d.pair)) others.push(d.pair);
   const pairChips = h("div", { class: "chips" });
   const drawPairs = () => pairChips.replaceChildren(...[
-    ...watch.map(p => h("button", { type: "button", class: "chip", "aria-pressed": String(d.pair === p), onclick: () => set("pair", p) }, p)),
-    !watch.includes(d.pair) && d.pair ? h("button", { type: "button", class: "chip", "aria-pressed": "true" }, d.pair) : null,
+    ...watch.map(p => h("button", { type: "button", class: "chip", "aria-pressed": String(d.pair === p), onclick: () => set("pair", p) }, pairIcon(p, 18), p)),
+    !watch.includes(d.pair) && d.pair ? h("button", { type: "button", class: "chip", "aria-pressed": "true" }, pairIcon(d.pair, 18), d.pair) : null,
     others.length ? dropdown({ cls: "chip chip--more", value: d.pair, label: "More pairs", options: others.map(p => [p, p]), onpick: v => set("pair", v),
       render: () => [watch.length ? "More" : "Pick", icon("chev-d", "i--16")] }) : null].filter(Boolean));
   redraws.push(drawPairs); drawPairs();

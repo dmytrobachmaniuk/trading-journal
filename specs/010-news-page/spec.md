@@ -36,9 +36,9 @@ is skipped silently.
 **Acceptance**: a Truth Social post appears on the page within about two minutes of being posted.
 
 ### User Story 3 - My pairs (Priority: P1)
-Clarified 2026-11-05: "новини що стосуються лайканих пар… як вибрати в списку активів". A row of
-the trader's pairs at the top of the page toggles which are watched — the same star as in
-Settings → Pairs and the quick picks on a trade. The calendar keeps the watched pairs' currencies;
+Clarified 2026-11-05: "новини що стосуються лайканих пар… як вибрати в списку активів". The
+trader's watched pairs are the stars in Settings → Pairs (a row of toggles on this page was tried
+and dropped: the stars are enough). The calendar keeps the watched pairs' currencies;
 the live feed ("My pairs", default) keeps headlines that name a watched instrument or a currency that
 moves it (dollar news for gold; the ECB, not the euro's rate, for the DAX) plus Trump's
 market-moving posts, and tags each headline with its pairs. "Everything" shows all headlines.

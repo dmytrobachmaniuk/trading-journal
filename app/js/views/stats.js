@@ -1,4 +1,4 @@
-import { h, icon, pct, rr, money, tone, monthLabel, monthShort, daysLabel, RESULT, DIR } from "../ui.js";
+import { h, icon, pairIcon, pct, rr, money, tone, monthLabel, monthShort, daysLabel, RESULT, DIR } from "../ui.js";
 import { filterTrades, stats, byMonth, byKey, byDay, equity as curve, balance } from "../calc.js";
 import { equity, monthBars, calendarMonth } from "../charts.js";
 import { filterBar, currentFilter, journalNews } from "./journal.js";
@@ -78,7 +78,7 @@ export function render(ctx) {
     h("section", { class: "dash-row2" },
       panel("Profit by month", h("span", { class: "t-small c-3" }, "%"),
         monthBars(months.map(g => ({ value: g.sumPct, label: monthShort(g.key), short: (g.sumPct > 0 ? "+" : g.sumPct < 0 ? "−" : "") + Math.abs(g.sumPct).toFixed(1), cls: tone(g.sumPct), title: `${monthLabel(g.key)}: ${pct(g.sumPct)} · ${g.count} trades` })))),
-      h("div", { class: "panel" }, h("div", { class: "panel__head" }, h("h2", { class: "panel__title" }, "By pair")), hbars(byKey(list, t => t.pair || "—"), k => k))),
+      h("div", { class: "panel" }, h("div", { class: "panel__head" }, h("h2", { class: "panel__title" }, "By pair")), hbars(byKey(list, t => t.pair || "—"), k => h("span", { class: "pairname" }, pairIcon(k, 18), k)))),
     h("section", { class: "dash-row3" },
       h("div", { class: "panel" }, h("div", { class: "panel__head" }, h("h2", { class: "panel__title" }, "Long vs Short")), hbars(byKey(list, t => t.dir), k => DIR[k])),
       h("div", { class: "panel" }, h("div", { class: "panel__head" }, h("h2", { class: "panel__title" }, "Results"), h("span", { class: "t-small c-3 num" }, st.count)),

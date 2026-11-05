@@ -1,4 +1,5 @@
 // Small DOM and formatting helpers.
+import { pairIconHtml } from "./icons.js";
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -25,6 +26,11 @@ export function icon(name, cls = "") {
   u.setAttribute("href", "#i-" + name);
   s.append(u);
   return s;
+}
+
+// a pair's round icon (spec 011); `size` is the disc's diameter in px
+export function pairIcon(pair, size = 20) {
+  return h("span", { class: "picon", style: `--picon: ${size}px`, html: pairIconHtml(pair), "aria-hidden": "true" });
 }
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

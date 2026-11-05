@@ -1,5 +1,6 @@
-import { fbSelect, openCalendar } from "../controls.js";
-import { h, icon, fullDate, monthLabel, range, dayMon, daysLabel, pct, rr, rrFixed, money, tone, RESULT, DIR } from "../ui.js";
+import { fbSelect, openCalendar, openPanel } from "../controls.js";
+import { h, icon, pairIcon, fullDate, monthLabel, range, dayMon, daysLabel, pct, rr, rrFixed, money, tone, RESULT, DIR } from "../ui.js";
+import { getShot } from "../db.js";
 import { filterTrades, periodRange, byMonth, byKey, stats, balance } from "../calc.js";
 import { allNews, newsIndex, newsPrefs } from "../news.js";
 
@@ -31,7 +32,6 @@ export function filterBar(ctx, { full = true, style = "margin: 12px -10px 0" } =
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
   const pairs = [...new Set([...ctx.lists.pairs.filter(p => !p.hidden).map(p => p.name), ...ctx.trades.map(t => t.pair).filter(Boolean)])];
   const news = newsPrefs(ctx.lists).on;
-  const nMore = [ui.pair, ui.dir, ui.result, news && ui.news].filter(Boolean).length;
   const dateFb = (key, k) => {
     const b = h("button", { type: "button", class: "fb" + (ui[k] ? " is-set" : ""), "aria-haspopup": "dialog", "aria-expanded": "false",
       onclick: () => openCalendar(b, { value: ui[k] || null, onpick: v => set(k, v || ""), clearable: true, label: key }) },
@@ -44,30 +44,48 @@ export function filterBar(ctx, { full = true, style = "margin: 12px -10px 0" } =
       dateFb("From", "from"), dateFb("To", "to")],
     fbSelect({ value: ui.accountId, options: [["", "All accounts"], ...accs.map(a => [a.id, a.name]), ["none", "No account"]], onchange: v => set("accountId", v), set: true }),
     full && [
+      fbSelect({ key: "Pair", value: ui.pair, options: [["", "Any"], ...pairs.map(p => [p, p])], onchange: v => set("pair", v) }),
       h("span", { class: "filterbar__sep", "aria-hidden": "true" }),
-      h("button", { class: "fb fb--filters", "aria-expanded": String(ui.moreFilters), onclick: () => set("moreFilters", !ui.moreFilters) },
-        icon("filter", "i--16"), "Filters", nMore ? h("span", { class: "fb__count" }, nMore) : null),
-      h("div", { class: "filters-more" + (ui.moreFilters ? " is-open" : "") },
-        fbSelect({ key: "Pair", value: ui.pair, options: [["", "Any"], ...pairs.map(p => [p, p])], onchange: v => set("pair", v) }),
-        fbSelect({ key: "Direction", value: ui.dir, options: [["", "Any"], ["long", "Long"], ["short", "Short"]], onchange: v => set("dir", v) }),
-        fbSelect({ key: "Result", value: ui.result, options: [["", "Any"], ["win", "Win"], ["lose", "Lose"], ["be", "BE"]], onchange: v => set("result", v) }),
-        news && fbSelect({ key: "News", value: ui.news || "", options: [["", "Any"], ["during", "During the trade"], ["none", "None"]], onchange: v => set("news", v) })),
+      filterMenu(ctx, news),
       h("span", { class: "spacer" }),
-      fbSelect({ key: "Group", value: ui.group, options: [["month", "Month"], ["account", "Account"]], onchange: v => set("group", v), set: false })]);
+      fbSelect({ key: "Group", value: ui.group, options: [["month", "Month"], ["account", "Account"]], onchange: v => set("group", v), set: false }),
+      h("div", { class: "seg seg--icons", role: "group", "aria-label": "View" }, [["list", "journal", "List"], ["gallery", "image", "Gallery"]].map(([v, ic, l]) =>
+        h("button", { type: "button", class: "seg__opt", "aria-pressed": String(ui.view === v), title: l, "aria-label": l, onclick: () => set("view", v) }, icon(ic, "i--16"))))]);
 }
+
+// Direction, Result and News in one panel; a change applies at once and keeps the panel open
+function filterMenu(ctx, news) {
+  const ui = ctx.ui;
+  const groups = [["dir", "Direction", [["", "Any"], ["long", "Long"], ["short", "Short"]]], ["result", "Result", [["", "Any"], ["win", "Win"], ["lose", "Lose"], ["be", "BE"]]],
+    news && ["news", "News", [["", "Any"], ["during", "During the trade"], ["none", "None"]]]].filter(Boolean);
+  const n = groups.filter(([k]) => ui[k]).length;
+  const btn = h("button", { type: "button", class: "fb fb--filters" + (n ? " is-set" : ""), "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => {
+    const panel = h("div", { class: "fpanel" });
+    const draw = () => panel.replaceChildren(...groups.map(([k, label, opts]) => h("div", { class: "fpanel__group" }, h("span", { class: "t-label" }, label),
+      h("div", { class: "seg" }, opts.map(([v, l]) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String((ui[k] || "") === v),
+        onclick: () => { ui[k] = v; draw(); ctx.redraw(); } }, l))))),
+      h("div", { class: "fpanel__foot" }, h("button", { type: "button", class: "btn btn--quiet btn--sm", disabled: !groups.some(([k]) => ui[k]),
+        onclick: () => { for (const [k] of groups) ui[k] = ""; draw(); ctx.redraw(); } }, "Reset")));
+    draw();
+    openPanel(btn, panel, { label: "Filters" });
+  } }, icon("filter", "i--16"), "Filters", n ? h("span", { class: "fb__count" }, n) : null);
+  return btn;
+}
+
+const pairCell = (t, size) => h("span", { class: "trow__pair pairname" }, pairIcon(t.pair, size), t.pair || "—", newsFlag(t));
 
 function rowWide(t) {
   const shots = Object.values(t.shots || {}).filter(Boolean).length;
   return h("a", { class: "trow trow--wide", href: "#/trade/" + t.id },
     h("span", { class: "trow__num" }, t.n),
-    h("span", { class: "trow__pair" }, t.pair || "—", newsFlag(t)),
+    pairCell(t, 20),
     h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir]),
     h("span", { class: "res" }, h("span", { class: "dot dot--" + (t.result === "lose" ? "loss" : t.result) }), RESULT[t.result]),
-    h("span", { class: "num cell-r" }, rrFixed(t.rr)),
-    h("span", { class: "num cell-r c-2" }, +t.risk.toFixed(2) + "%"),
     h("span", { class: "c-2" }, t.tf || "—"),
     h("span", { class: "t-small c-3 num" }, range(t.open, t.close) + " · " + (t.days ? t.days + " d" : "same day")),
     h("span", { class: "shots-n" }, shots ? [icon("image", "i--16"), h("span", { class: "t-small num" }, shots)] : null),
+    h("span", { class: "num cell-r" }, rrFixed(t.rr)),
+    h("span", { class: "num cell-r c-2" }, +t.risk.toFixed(2) + "%"),
     h("span", { class: "trow__profit cell-r " + tone(t.profitPct) }, pct(t.profitPct)),
     h("span", { class: "num cell-r c-2" }, t.accountId ? money(t.profitMoney, true) : "—"));
 }
@@ -76,7 +94,7 @@ function rowNarrow(t) {
   return h("a", { class: "trow", href: "#/trade/" + t.id },
     h("span", { class: "trow__num" }, t.n),
     h("span", { class: "trow__main" },
-      h("span", { class: "trow__line" }, h("span", { class: "trow__pair" }, t.pair || "—", newsFlag(t)), h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir])),
+      h("span", { class: "trow__line" }, pairCell(t, 20), h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir])),
       h("span", { class: "trow__meta" }, [dayMon(t.close || t.open), t.tf, daysLabel(t.days)].filter(Boolean).join(" · "))),
     h("span", { class: "trow__out" },
       h("span", { class: "trow__profit " + tone(t.profitPct) }, pct(t.profitPct)),
@@ -84,17 +102,39 @@ function rowNarrow(t) {
 }
 
 const THEAD = () => h("div", { class: "thead", "aria-hidden": "true" }, h("span", null, "#"), h("span", null, "Pair"), h("span", null, "Direction"), h("span", null, "Result"),
-  h("span", { class: "cell-r" }, "RR"), h("span", { class: "cell-r" }, "Risk"), h("span", null, "TF"), h("span", null, "Dates"), h("span", null, "Shots"),
-  h("span", { class: "cell-r" }, "Profit"), h("span", { class: "cell-r" }, "$"));
+  h("span", null, "TF"), h("span", null, "Dates"), h("span", null, "Shots"),
+  h("span", { class: "cell-r" }, "RR"), h("span", { class: "cell-r" }, "Risk"), h("span", { class: "cell-r" }, "Profit"), h("span", { class: "cell-r" }, "$"));
+
+// ---------- gallery (spec 011): a card per trade with its screenshot, loaded when it scrolls into view ----------
+const thumbs = new Map(); // trade id → data URL, or null when it has no screenshot
+const seen = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) { seen.unobserve(e.target); e.target.load?.(); }
+}, { rootMargin: "300px" });
+
+function card(t) {
+  const media = h("span", { class: "gcard__media" });
+  const show = src => media.replaceChildren(src ? h("img", { src, alt: "", decoding: "async" }) : h("span", { class: "gcard__none" }, pairIcon(t.pair, 44)));
+  const slot = ["exit", "ltf", "htf"].find(s => t.shots?.[s]);
+  if (!slot) show(null);
+  else if (thumbs.has(t.id)) show(thumbs.get(t.id));
+  else { media.classList.add("is-loading"); media.load = () => getShot(t.id, slot).then(s => { thumbs.set(t.id, s?.data || null); media.classList.remove("is-loading"); show(s?.data); }); seen.observe(media); }
+  return h("a", { class: "gcard", href: "#/trade/" + t.id }, media,
+    h("span", { class: "gcard__body" },
+      h("span", { class: "gcard__top" }, pairCell(t, 20), h("span", { class: "trow__profit " + tone(t.profitPct) }, pct(t.profitPct))),
+      h("span", { class: "gcard__meta" }, h("span", { class: "c-3 num" }, "#" + t.n), h("span", { class: "trow__dir" }, icon(t.dir, "i--16"), DIR[t.dir]),
+        h("span", { class: "res" }, h("span", { class: "dot dot--" + (t.result === "lose" ? "loss" : t.result) }), RESULT[t.result]),
+        h("span", { class: "spacer" }), h("span", { class: "c-3 num" }, dayMon(t.close || t.open)))));
+}
 
 // a group the user never toggled follows its default (only the newest month starts open);
 // a closed group renders only its header until opened
-function group(ctx, key, title, g, openByDefault, wide) {
+function group(ctx, key, title, g, openByDefault, wide, gallery) {
   const ui = ctx.ui;
   const open = key in ui.closed ? !ui.closed[key] : openByDefault;
   const listId = "g-" + key.replace(/[^\w-]/g, "");
-  const list = h("div", { class: "list", id: listId, hidden: !open });
-  const fill = () => list.replaceChildren(wide ? THEAD() : "", ...[...g.trades].sort((a, b) => b.n - a.n).map(wide ? rowWide : rowNarrow));
+  const list = h("div", { class: gallery ? "gallery" : "list", id: listId, hidden: !open });
+  const sorted = () => [...g.trades].sort((a, b) => b.n - a.n);
+  const fill = () => gallery ? list.replaceChildren(...sorted().map(card)) : list.replaceChildren(wide ? THEAD() : "", ...sorted().map(wide ? rowWide : rowNarrow));
   if (open) fill();
   const sec = h("section", { class: "month" + (open ? " month--open" : "") },
     h("button", { class: "month__head", "aria-expanded": String(open), "aria-controls": listId, onclick: e => {
@@ -144,8 +184,8 @@ export function render(ctx) {
         wide && h("div", { class: "stat" }, h("span", { class: "stat__v" }, st.avgWinRR.toFixed(2) + " R"), h("span", { class: "stat__k" }, "Avg win")),
         acc && wide && h("div", { class: "stat" }, h("span", { class: "stat__v" }, money(balance(acc, ctx.rich))), h("span", { class: "stat__k" }, "Balance")))),
     h("div", { class: "months" }, ui.group === "account"
-      ? byKey(list, t => t.accountId || "").map(g => group(ctx, "a:" + g.key, ctx.accounts[g.key]?.name || "No account", g, true, wide))
-      : byMonth(list).map((g, i) => group(ctx, g.key, monthLabel(g.key), g, i === 0, wide)))];
+      ? byKey(list, t => t.accountId || "").map(g => group(ctx, "a:" + g.key, ctx.accounts[g.key]?.name || "No account", g, true, wide, ui.view === "gallery"))
+      : byMonth(list).map((g, i) => group(ctx, g.key, monthLabel(g.key), g, i === 0, wide, ui.view === "gallery")))];
   return h("div", null,
     h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Journal"), h("span", { class: "spacer" }),
       // phones have no side navigation: news and the strategy notes open from here

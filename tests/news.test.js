@@ -4,7 +4,7 @@ import { normalize, weekKey, merge, weeksBetween } from "../workers/news/ff.js";
 
 // trades are on the broker's wall clock; pin the zone the owner trades in
 process.env.TZ = "Europe/Kiev";
-const { currenciesFor, tradeNews, covered, newsIndex, newsPrefs, pairsInHeadline, liveFor } = await import("../app/js/news.js");
+const { currenciesFor, tradeNews, covered, newsIndex, newsPrefs, pairsInHeadline, liveFor, recent } = await import("../app/js/news.js");
 
 const feed = [
   { title: "Non-Farm Employment Change", country: "USD", date: "2026-11-06T08:30:00-05:00", impact: "High", forecast: "110K", previous: "254K" },
@@ -124,4 +124,11 @@ test("the live feed keeps headlines about the chosen pairs and Trump's market-mo
   const out = liveFor(items, mine);
   assert.deepEqual(out.map(i => i.title), ["Gold slips as yields rise", "Tariffs on Europe start Monday!"]);
   assert.deepEqual(out[0].pairs, ["XAU"]);
+});
+
+test("the live feed keeps only the last 12 hours", () => {
+  const now = Date.parse("2026-11-05T12:00:00Z");
+  const items = ["2026-11-05T11:59:00Z", "2026-11-05T00:00:00Z", "2026-11-04T23:59:00Z"].map(t => ({ t, title: t }));
+  assert.deepEqual(recent(items, 12, now).map(i => i.t), ["2026-11-05T11:59:00Z", "2026-11-05T00:00:00Z"]);
+  assert.equal(recent(items, 1, now).length, 1);
 });

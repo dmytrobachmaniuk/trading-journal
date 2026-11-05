@@ -37,6 +37,9 @@ const pairRe = pair => wordsRe[pair] ||= new RegExp(`\\b(${[PAIR_WORDS[pair], ..
 // the pairs among `pairs` a headline is about
 export const pairsInHeadline = (title, pairs) => pairs.filter(p => pairRe(p).test(title));
 
+// only what is still news: headlines from the last `hours`
+export const recent = (items, hours = 12, now = Date.now()) => items.filter(i => now - Date.parse(i.t) <= hours * 3600_000);
+
 // the live feed for chosen pairs: headlines about them, plus market-moving posts from Trump
 export function liveFor(items, pairs) {
   return items.map(i => ({ ...i, pairs: pairsInHeadline(i.title, pairs) })).filter(i => i.pairs.length || (i.src === "truth" && i.hot));

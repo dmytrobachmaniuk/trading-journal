@@ -1,4 +1,4 @@
-import { h, icon, toast } from "../ui.js";
+import { h, icon, pairIcon, toast } from "../ui.js";
 import { saveLists, getShot, getKeys, saveKeys, SLOTS } from "../db.js";
 import { selectField } from "../controls.js";
 import { plan, fillShots } from "../autoshots.js";
@@ -32,7 +32,7 @@ function pairs(ctx) {
     groups.map(([g, ps]) => h("div", { class: "vstack", style: "gap: 6px; margin-top: 8px" },
       h("span", { class: "t-label" }, g),
       h("div", { class: "list" }, ps.map(p => h("div", { class: "srow", style: "min-height: 48px; padding-right: 4px" },
-        h("span", { class: "srow__main" }, h("span", { class: "srow__title " + (p.hidden ? "c-3" : "") }, p.name)),
+        h("span", { class: "srow__main" }, h("span", { class: "srow__title pairname " + (p.hidden ? "c-3" : "") }, pairIcon(p.name, 18), p.name)),
         h("button", { class: "iconbtn iconbtn--filled", "aria-pressed": String(!!p.watch), "aria-label": `Watchlist ${p.name}`, onclick: () => upd(p.name, { watch: !p.watch }) }, icon("star")),
         h("button", { class: "iconbtn", "aria-pressed": String(!!p.hidden), "aria-label": `Hide ${p.name}`, onclick: () => upd(p.name, { hidden: !p.hidden }) }, icon("eye-off")),
         h("button", { class: "iconbtn", "aria-label": `Delete ${p.name}`, onclick: () => {
