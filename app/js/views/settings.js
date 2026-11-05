@@ -1,5 +1,6 @@
 import { h, icon, toast } from "../ui.js";
-import { saveLists, getShot, SLOTS } from "../db.js";
+import { saveLists, getShot, getKeys, saveKeys, SLOTS } from "../db.js";
+import { selectField } from "../controls.js";
 
 const GROUPS = ["Forex", "Metals", "Indices", "Crypto", "Other"];
 let adding = false, addingTf = false;
@@ -8,6 +9,11 @@ function pairs(ctx) {
   const lists = ctx.lists, used = new Set(ctx.trades.map(t => t.pair));
   const upd = (name, patch) => saveLists({ ...lists, pairs: lists.pairs.map(p => p.name === name ? { ...p, ...patch } : p) });
   const add = { name: "", group: "Forex" };
+  const groupField = () => {
+    const wrap = h("span", { style: "display: contents" });
+    const draw = () => wrap.replaceChildren(selectField({ value: add.group, small: true, label: "Group", options: GROUPS.map(g => [g, g]), onchange: v => { add.group = v; draw(); } }));
+    draw(); return wrap;
+  };
   const groups = GROUPS.map(g => [g, lists.pairs.filter(p => (p.group || "Other") === g)]).filter(([, ps]) => ps.length);
   return h("section", { class: "vstack", style: "gap: 10px" },
     h("div", { class: "hstack" }, h("h2", { class: "t-sub" }, "Pairs"), h("span", { class: "spacer" }),
@@ -15,7 +21,7 @@ function pairs(ctx) {
     h("p", { class: "t-small c-3", style: "margin: 0" }, "★ = one-tap chip on the trade screen. Hidden pairs stay on old trades but leave every picker."),
     adding && h("div", { class: "list", style: "padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px" },
       h("span", { class: "input-wrap input-wrap--sm" }, h("input", { class: "input", placeholder: "e.g. GBPUSD", "aria-label": "Pair name", oninput: e => add.name = e.target.value.trim().toUpperCase() })),
-      h("span", { class: "input-wrap input-wrap--sm" }, h("select", { class: "input", "aria-label": "Group", onchange: e => add.group = e.target.value }, GROUPS.map(g => h("option", { value: g }, g))), icon("chev-d", "i--16")),
+      groupField(),
       h("button", { class: "btn btn--secondary", onclick: () => {
         if (!add.name) return;
         if (lists.pairs.some(p => p.name === add.name)) return toast("Already in the list", "err");
@@ -57,6 +63,28 @@ function tfs(ctx) {
         : h("button", { class: "chip chip--more", onclick: () => { addingTf = true; ctx.refresh(); setTimeout(() => document.querySelector('[aria-label="New timeframe"]')?.focus()); } }, icon("plus", "i--16"), "Add")));
 }
 
+// keys stay in the owner's own Firestore doc; Gemini's key should be limited to this site's address
+function integrations() {
+  const box = h("div", { class: "list" }, h("div", { class: "srow" }, h("span", { class: "srow__sub" }, "Loading…")));
+  getKeys().then(k => {
+    const v = { gemini: k.gemini || "", twelve: k.twelve || "", capKey: k.capKey || "", capEmail: k.capEmail || "", capPass: k.capPass || "" };
+    const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+    const field = (key, title, sub, ph, type = "password") => h("div", { class: "srow", style: "flex-wrap: wrap; padding: 12px 8px 12px 16px; gap: 8px 12px; align-items: flex-start" },
+      h("span", { class: "srow__main", style: "min-width: 200px" }, h("span", { class: "srow__title" }, title, v[key] ? h("span", { class: "badge badge--ongoing", style: "margin-left: 8px" }, "set") : null), h("span", { class: "srow__sub" }, sub)),
+      h("span", { class: "input-wrap input-wrap--sm", style: "flex: 1 1 220px" }, h("input", { class: "input", type, value: v[key], placeholder: ph, autocomplete: "off", spellcheck: false, "aria-label": title, oninput: e => v[key] = e.target.value.trim() })));
+    const save = h("button", { class: "btn btn--secondary", onclick: () => { saveKeys({ ...k, ...v }); try { localStorage.removeItem("gemini-model-v2"); localStorage.removeItem("gemini-models-v2"); localStorage.removeItem("gemini-no-free"); } catch {} toast("Integrations saved"); } }, "Save");
+    box.replaceChildren(
+      field("gemini", "Gemini API key", ["Reads entry, stop and take from a screenshot. Get it at ", link("https://aistudio.google.com/apikey", "aistudio.google.com/apikey"), " → Create API key."], "AIza…"),
+      field("capKey", "Capital.com API key", ["Candles for GER40, US100, US500, gold and forex. Free demo account at ", link("https://capital.com", "capital.com"),
+        "; turn on two-factor authentication, then Settings → API integrations → Generate new key."], "API key"),
+      field("capEmail", "Capital.com email", "The email you sign in to Capital.com with", "you@example.com", "email"),
+      field("capPass", "Capital.com API key password", "The custom password you set while generating the key (not your account password)", "API key password"),
+      field("twelve", "Twelve Data key", ["Optional: forex candles from ", link("https://twelvedata.com/apikey", "twelvedata.com"), " when Capital.com is not set."], "optional"),
+      h("div", { class: "srow", style: "justify-content: flex-end" }, save));
+  });
+  return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Integrations"), box);
+}
+
 function data(ctx) {
   return h("section", { class: "vstack", style: "gap: 10px" }, h("h2", { class: "t-sub" }, "Data"),
     h("div", { class: "list" },
@@ -79,5 +107,5 @@ function data(ctx) {
 export function render(ctx) {
   return h("div", null,
     h("div", { class: "pagehead" }, h("h1", { class: "t-title" }, "Settings")),
-    h("div", { class: "settings-grid" }, pairs(ctx), h("div", { class: "vstack", style: "gap: 32px" }, theme(ctx), tfs(ctx), data(ctx))));
+    h("div", { class: "settings-grid" }, pairs(ctx), h("div", { class: "vstack", style: "gap: 32px" }, theme(ctx), tfs(ctx), integrations(), data(ctx))));
 }

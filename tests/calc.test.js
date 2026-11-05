@@ -53,6 +53,13 @@ test("Funding Pips totals match Notion", () => {
   assert.equal(balance(accounts.fp, fp), 5601);
 });
 
+test("a real dollar result overrides RR × risk", () => {
+  const t = enrich([{ id: "p", accountId: "fp", open: "2026-11-02", close: "2026-11-04", rr: 1.7, risk: 1, result: "win", pnl: 85.02, createdAt: 1 }], accounts)[0];
+  assert.equal(t.profitMoney, 85.02);
+  assert.equal(+t.profitPct.toFixed(4), 1.7004);
+  assert.equal(balance(accounts.fp, [t]), 5085.02);
+});
+
 test("balance subtracts payouts", () => {
   assert.equal(balance({ ...accounts.fp, payouts: [{ date: "2026-10-01", amount: 100 }] }, fp), 5501);
 });

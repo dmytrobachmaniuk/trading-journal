@@ -51,7 +51,7 @@ export async function signIn() {
   try { await signInWithPopup(auth, pr); }
   catch (e) { if (e.code === "auth/popup-blocked") await signInWithRedirect(auth, pr); else if (!/popup-closed|cancelled-popup/.test(e.code)) throw e; }
 }
-export const signOut = () => fbSignOut(auth);
+export const signOut = () => { keysCache = null; return fbSignOut(auth); };
 
 // live state: accounts map, trades array, lists; cb fires on every change
 export function subscribe(cb) {
@@ -90,3 +90,12 @@ export async function getShot(tradeId, slot) {
   const s = await getDoc(ref("shots", `${tradeId}_${slot}`));
   return s.exists() ? s.data() : null;
 }
+
+// owner's integration keys (Gemini, Twelve Data, candle proxy); owner-only like all user data
+let keysCache = null;
+export async function getKeys() {
+  if (keysCache) return keysCache;
+  try { const s = await getDoc(ref("config", "keys")); keysCache = s.exists() ? s.data() : {}; } catch { keysCache = {}; }
+  return keysCache;
+}
+export const saveKeys = k => { keysCache = k; return quiet(setDoc(ref("config", "keys"), k)); };

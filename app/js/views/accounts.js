@@ -1,6 +1,7 @@
 import { h, icon, money, pct, tone, rrFixed, dayMon, fullDate, toast, isoToday, STATUS, BADGE, DIR } from "../ui.js";
 import { stats, balance } from "../calc.js";
 import { newId, saveAccount, deleteAccount, saveTrade } from "../db.js";
+import { dropdown, selectField, dateField } from "../controls.js";
 
 let mode = "relevant", archiveOpen = false;
 
@@ -27,6 +28,11 @@ function card(a, ctx, compact) {
 function form(ctx, a) {
   const d = a ? { ...a } : { id: newId("accounts"), name: "", status: "ongoing", startEquity: 5000, risk: 1, payouts: [], createdAt: Date.now() };
   const err = h("span", { class: "field__hint field__hint--warn" });
+  const statusField = () => {
+    const wrap = h("div", { class: "field" }, h("span", { class: "field__label" }, "Status"));
+    const draw = () => wrap.replaceChildren(wrap.firstChild, selectField({ value: d.status, label: "Status", options: Object.entries(STATUS), onchange: v => { d.status = v; draw(); } }));
+    draw(); return wrap;
+  };
   const inp = (label, k, attrs, affix) => h("label", { class: "field" }, h("span", { class: "field__label" }, label),
     h("span", { class: "input-wrap" }, affix === "$" && h("span", { class: "input-wrap__affix" }, "$"),
       h("input", { class: "input" + (attrs.inputMode ? " input--num" : ""), value: d[k], ...attrs, oninput: e => d[k] = attrs.inputMode ? +e.target.value.replace(",", ".") : e.target.value.trim() }),
@@ -36,8 +42,7 @@ function form(ctx, a) {
     h("div", { class: "panel__body vstack", style: "gap: 16px" },
       h("div", { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px" },
         inp("Name", "name", { placeholder: "Funding Pips 5K" }),
-        h("label", { class: "field" }, h("span", { class: "field__label" }, "Status"),
-          h("span", { class: "input-wrap" }, h("select", { class: "input", onchange: e => d.status = e.target.value }, Object.entries(STATUS).map(([k, v]) => h("option", { value: k, selected: k === d.status }, v))), icon("chev-d"))),
+        statusField(),
         inp("Starting equity", "startEquity", { inputMode: "decimal" }, "$"),
         inp("Default risk", "risk", { inputMode: "decimal" }, "%")),
       h("div", { class: "hstack" },
@@ -55,6 +60,11 @@ function page(ctx, a) {
   const loose = ctx.trades.filter(t => !t.accountId);
   const pay = { date: isoToday(), amount: 0 };
   const editSlot = h("div");
+  const payDate = () => {
+    const wrap = h("span", { style: "display: contents" });
+    const draw = () => wrap.replaceChildren(dateField({ value: pay.date, small: true, label: "Payout date", onchange: v => { pay.date = v; draw(); } }));
+    draw(); return wrap;
+  };
   const addBtn = h("button", { class: "btn btn--secondary", disabled: true, onclick: () => {
     if (!(pay.amount > 0) || !pay.date) return;
     saveAccount({ ...a, payouts: [...a.payouts, { date: pay.date, amount: pay.amount }] }); toast("Payout added");
@@ -63,8 +73,8 @@ function page(ctx, a) {
     h("div", { class: "pagehead", style: "margin-left: -10px" }, h("a", { class: "btn btn--quiet", href: "#/accounts", style: "padding: 0 10px 0 6px" }, icon("chev-l"), "Accounts"),
       h("span", { class: "spacer" }), h("button", { class: "btn btn--quiet", onclick: () => editSlot.replaceChildren(editSlot.childElementCount ? "" : form(ctx, a)) }, "Edit")),
     h("div", { class: "hstack", style: "gap: 12px; margin-top: 8px; flex-wrap: wrap" }, h("h1", { class: "t-title", style: "font-size: 28px; line-height: 34px" }, a.name),
-      h("label", { class: "badge badge-select " + BADGE[a.status] }, STATUS[a.status], icon("chev-d", "i--16"),
-        h("select", { "aria-label": "Status", onchange: e => saveAccount({ ...a, status: e.target.value }) }, Object.entries(STATUS).map(([k, v]) => h("option", { value: k, selected: k === a.status }, v))))),
+      dropdown({ cls: "badge " + BADGE[a.status], value: a.status, label: "Status", options: Object.entries(STATUS), onpick: v => saveAccount({ ...a, status: v }),
+        render: () => [STATUS[a.status], icon("chev-d", "i--16")] })),
     editSlot,
     h("section", { class: "acct-strip" },
       h("div", { class: "kpi" }, h("span", { class: "kpi__label" }, "Balance"), h("span", { class: "kpi__value" }, money(bal)),
@@ -100,7 +110,7 @@ function page(ctx, a) {
               if (confirm("Remove this payout?")) saveAccount({ ...a, payouts: a.payouts.filter(x => x !== p) });
             } }, icon("x")))),
           h("div", { style: "padding: 12px; " + (a.payouts.length ? "border-top: 1px solid var(--line); " : "") + "display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px" },
-            h("span", { class: "input-wrap input-wrap--sm" }, h("input", { class: "input input--num", type: "date", value: pay.date, "aria-label": "Payout date", onchange: e => pay.date = e.target.value })),
+            payDate(),
             h("span", { class: "input-wrap input-wrap--sm" }, h("span", { class: "input-wrap__affix" }, "$"),
               h("input", { class: "input input--num", inputMode: "decimal", placeholder: "Amount", "aria-label": "Payout amount", oninput: e => { pay.amount = +e.target.value.replace(",", "."); addBtn.disabled = !(pay.amount > 0); } })),
             addBtn)))),

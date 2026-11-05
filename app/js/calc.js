@@ -19,6 +19,8 @@ export const days = (open, close) => close ? Math.round((parse(close) - parse(op
 export function enrich(trades, accounts) {
   return [...trades].sort(byOrder).map((t, i) => {
     const acc = t.accountId ? accounts[t.accountId] : null;
+    // a broker-synced trade carries its real dollar result; otherwise profit follows RR × risk
+    if (t.pnl != null && acc) return { ...t, n: i + 1, profitPct: +(t.pnl / acc.startEquity * 100).toFixed(6), profitMoney: t.pnl, days: days(t.open, t.close) };
     const profitPct = +((t.rr || 0) * (t.risk || 0)).toFixed(6);
     return { ...t, n: i + 1, profitPct, profitMoney: acc ? Math.round(profitPct * acc.startEquity) / 100 : 0, days: days(t.open, t.close) };
   });

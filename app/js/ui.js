@@ -66,18 +66,4 @@ export function toast(msg, kind = "", action) {
   setTimeout(() => el.remove(), 4000);
 }
 
-// filter-bar item: quiet text control with a native select over it
-export function fbSelect({ key, value, options, onchange, set = !!value, label }) {
-  const cur = options.find(o => o[0] === value) || options[0];
-  return h("label", { class: "fb" + (set ? " is-set" : "") },
-    key && h("span", { class: "fb__key" }, key), label || cur[1], icon("chev-d", "i--16"),
-    h("select", { "aria-label": key || label || cur[1], onchange: e => onchange(e.target.value) },
-      options.map(([v, l]) => h("option", { value: v, selected: v === value }, l))));
-}
-
-export function select(value, options, onchange, attrs = {}) {
-  return h("select", { ...attrs, onchange: e => onchange(e.target.value) },
-    options.map(([v, label]) => h("option", { value: v, selected: v === value }, label)));
-}
-
 export const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

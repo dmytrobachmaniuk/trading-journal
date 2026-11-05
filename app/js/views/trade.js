@@ -1,12 +1,25 @@
 import { h, icon, range, pct, rr, money, tone, toast, daysLabel, RESULT, DIR, isoToday } from "../ui.js";
 import { enrich, days } from "../calc.js";
-import { newId, saveTrade, deleteTrade, saveShot, deleteShot, getShot, SLOTS } from "../db.js";
+import { newId, saveTrade, deleteTrade, saveShot, deleteShot, getShot, getKeys, SLOTS } from "../db.js";
+import { getCandles, wallToSec, secToWall, TF_MIN } from "../candles.js";
+import { readScreenshot } from "../gemini.js";
 import { compress, imageFrom } from "../images.js";
+import { dropdown, selectField, dateField } from "../controls.js";
 
 export const keepOnData = true;
+export const unmount = () => { liveChart?.destroy(); liveChart = null; };
 const SLOT_TITLE = { exit: "Exit moment", htf: "Idea · higher TF", ltf: "Idea · entry TF" };
 
 let pasteTarget = null; // set while a trade page is on screen
+let liveChart = null;   // the chart of the trade page on screen, removed on the next render
+// chart keys while no field is being typed in: Ctrl/Cmd+Z removes the last drawing,
+// Delete/Backspace removes the selected one, Esc deselects
+addEventListener("keydown", e => {
+  if (!liveChart || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { if (liveChart.undo()) e.preventDefault(); }
+  else if (e.key === "Delete" || e.key === "Backspace") { if (liveChart.deleteSelected()) e.preventDefault(); }
+  else if (e.key === "Escape") liveChart.deselect();
+});
 addEventListener("paste", e => {
   if (!pasteTarget?.isConnected) return;
   const f = imageFrom(e.clipboardData);
@@ -29,6 +42,7 @@ function seg(opts, value, onpick, { label, lg, kind } = {}) {
 }
 
 export function render(ctx, { id }) {
+  liveChart?.destroy(); liveChart = null;
   const existing = id && ctx.trades.find(t => t.id === id);
   if (id && !existing) return h("div", { class: "empty" }, h("h2", { class: "empty__title" }, "Trade not found"), h("a", { class: "btn btn--secondary", href: "#/journal" }, "Back to journal"));
   const accId = existing ? existing.accountId : lastAccount(ctx);
@@ -87,9 +101,8 @@ export function render(ctx, { id }) {
   const drawPairs = () => pairChips.replaceChildren(...[
     ...watch.map(p => h("button", { type: "button", class: "chip", "aria-pressed": String(d.pair === p), onclick: () => set("pair", p) }, p)),
     !watch.includes(d.pair) && d.pair ? h("button", { type: "button", class: "chip", "aria-pressed": "true" }, d.pair) : null,
-    others.length ? h("label", { class: "chip chip--more" }, watch.length ? "" : "Pick", icon("chev-d", "i--16"),
-      h("select", { "aria-label": "More pairs", onchange: e => e.target.value && set("pair", e.target.value) },
-        h("option", { value: "" }, "More pairs…"), others.map(p => h("option", { value: p, selected: p === d.pair }, p)))) : null].filter(Boolean));
+    others.length ? dropdown({ cls: "chip chip--more", value: d.pair, label: "More pairs", options: others.map(p => [p, p]), onpick: v => set("pair", v),
+      render: () => [watch.length ? "More" : "Pick", icon("chev-d", "i--16")] }) : null].filter(Boolean));
   redraws.push(drawPairs); drawPairs();
 
   const dirSeg = seg([["long", "Long", "long"], ["short", "Short", "short"]], d.dir, v => { d.dir = v; dirSeg.draw(v); touch(); }, { label: "Direction" });
@@ -122,10 +135,26 @@ export function render(ctx, { id }) {
   const riskInput = h("input", { class: "input input--num", inputMode: "decimal", value: d.risk, "aria-label": "Risk", oninput: e => set("risk", +e.target.value.replace(",", "."), 450) });
   const tfSeg = seg(ctx.lists.tfs.map(t => [t, t]), d.tf, v => { d.tf = v; tfSeg.draw(v); touch(); }, { label: "Entry timeframe" });
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
-  const dateInput = (k, label) => h("label", { class: "field" }, h("span", { class: "field__label" }, label),
-    h("span", { class: "input-wrap" }, h("input", { class: "input input--num", type: "date", value: d[k] || "", "aria-label": label,
-      onchange: e => set(k, e.target.value || (k === "close" ? null : "")) })));
+  // date fields redraw themselves after a pick
+  const dateInput = (k, label) => {
+    const wrap = h("div", { class: "field" }, h("span", { class: "field__label" }, label));
+    const draw = () => wrap.replaceChildren(wrap.firstChild, dateField({ value: d[k], label,
+      placeholder: k === "close" ? "Same day" : "Pick a date", clearable: k === "close" ? "Same day" : false, min: k === "close" ? d.open : null,
+      onchange: v => { set(k, v || (k === "close" ? null : "")); draw(); } }));
+    draw(); redraws.push(draw); return wrap;
+  };
 
+  const accountField = () => {
+    const wrap = h("div", { class: "field" }, h("span", { class: "field__label" }, "Account"));
+    const draw = () => wrap.replaceChildren(wrap.firstChild, selectField({ value: d.accountId || "", label: "Account",
+      options: [["", "No account"], ...accs.map(a => [a.id, a.name, "start $" + a.startEquity.toLocaleString("en-US") + " · risk " + a.risk + "%"])],
+      onchange: v => {
+        d.accountId = v || null;
+        if (!created && ctx.accounts[d.accountId]) { d.risk = ctx.accounts[d.accountId].risk; riskInput.value = d.risk; }
+        touch(); draw();
+      } }));
+    draw(); return wrap;
+  };
   const del = h("button", { class: "btn btn--danger", style: "margin-left: -12px", onclick: remove }, icon("trash"), created ? "Delete trade" : "Discard");
   const form = h("div", { class: "trade-form" },
     field("Pair", pairChips),
@@ -135,12 +164,7 @@ export function render(ctx, { id }) {
       h("label", { class: "field" }, h("span", { class: "field__label" }, "Risk"), h("span", { class: "input-wrap" }, riskInput, h("span", { class: "input-wrap__affix" }, "%")))),
     field("Entry timeframe", tfSeg),
     h("div", { class: "pair2" }, dateInput("open", "Opened"), dateInput("close", "Closed")),
-    h("label", { class: "field" }, h("span", { class: "field__label" }, "Account"),
-      h("span", { class: "input-wrap" }, h("select", { class: "input", "aria-label": "Account", onchange: e => {
-        d.accountId = e.target.value || null;
-        if (!created && ctx.accounts[d.accountId]) { d.risk = ctx.accounts[d.accountId].risk; riskInput.value = d.risk; }
-        touch();
-      } }, h("option", { value: "" }, "No account"), accs.map(a => h("option", { value: a.id, selected: a.id === d.accountId }, a.name))), icon("chev-d"))),
+    accountField(),
     h("div", { style: "padding-top: 12px; border-top: 1px solid var(--line); margin-top: 4px" }, del));
 
   // ---------- screenshots: one selected slot is the paste target ----------
@@ -181,6 +205,8 @@ export function render(ctx, { id }) {
     try {
       img[slot] = await compress(file); shotChanged(slot);
       select(SLOTS.find(s => !filled(s)) || slot);
+      // a trade without a position gets it from its first screenshot
+      if (!hasPosition()) readShot(slot, { auto: true });
     } catch (e) { toast(e.message, "err"); }
   }
   function pick(slot) {
@@ -230,6 +256,110 @@ export function render(ctx, { id }) {
           h("button", { class: "viewer__nav viewer__next", "aria-label": "Next", onclick: () => step(1) }, icon("chev-r"))]),
       have.length > 1 && thumbs);
     addEventListener("keydown", key, true); show(); document.body.append(v); v.querySelector(".viewer__btn").focus();
+  }
+
+  // ---------- Gemini: read the position from a screenshot ----------
+  // A trade without a position takes what Gemini reads at once (with Undo); a trade that already
+  // has one (e.g. synced from the broker) only gets a proposal to apply by hand.
+  const proposal = h("div");
+  const readBtn = h("button", { type: "button", class: "btn btn--secondary btn--sm", onclick: () => readShot() }, icon("star", "i--16"), "Read with Gemini");
+  const hasPosition = () => d.entry != null && (d.sl != null || d.tp != null);
+  async function readShot(slotArg, { auto = false } = {}) {
+    const slot = slotArg || ((sel && img[sel]) ? sel : SLOTS.find(filled));
+    if (!slot) return toast("Add a screenshot first", "err");
+    const keys = await getKeys();
+    if (!keys.gemini) { if (!auto) toast("Add your Gemini key in Settings → Integrations", "err"); return; }
+    readBtn.setAttribute("aria-busy", "true"); readBtn.replaceChildren(h("span", { class: "spin" }), "Reading…");
+    try {
+      const v = await readScreenshot(img[slot].data, keys.gemini, (i, n) => readBtn.replaceChildren(h("span", { class: "spin" }), n > 1 ? `Reading… ${i}/${n}` : "Reading…"));
+      if (auto && !hasPosition() && v.entry != null) {
+        const before = Object.fromEntries(["pair", "dir", "tf", "entry", "sl", "tp", "openAt", "closeAt", "open", "close", "rr"].map(k => [k, d[k]]));
+        applyRead(v);
+        toast(`Position read from ${SLOT_TITLE[slot]} — check it on the chart`, "", { label: "Undo", run: () => {
+          Object.assign(d, before);
+          dirSeg.draw(d.dir); tfSeg.draw(d.tf); rrInput.value = d.rr === "" || d.rr == null ? "" : d.result === "be" ? d.rr : Math.abs(d.rr);
+          touch(); drawChart();
+        } });
+      } else if (!auto || !hasPosition()) showProposal(v, slot);
+    } catch (e) { toast(e.message, "err"); }
+    finally { readBtn.removeAttribute("aria-busy"); readBtn.replaceChildren(icon("star", "i--16"), "Read with Gemini"); }
+  }
+  function showProposal(v, slot) {
+    const row = (k, val) => h("div", { class: "stat" }, h("span", { class: "stat__v", style: "font-size: 15px" }, val ?? "—"), h("span", { class: "stat__k" }, k));
+    proposal.replaceChildren(h("div", { class: "panel", style: "margin-top: 12px" },
+      h("div", { class: "panel__head" }, h("h3", { class: "panel__title" }, `Read from ${SLOT_TITLE[slot]}`), h("span", { class: "t-small c-3" }, v.model.replace("models/", ""))),
+      h("div", { class: "panel__body vstack", style: "gap: 14px" },
+        h("div", { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px" },
+          row("Pair", v.pair), row("Direction", v.dir && DIR[v.dir]), row("Timeframe", v.tf), row("Entry", v.entry), row("Stop", v.sl), row("Take", v.tp),
+          row("Opened", v.openAt?.replace("T", " ")), row("Closed", v.closeAt?.replace("T", " "))),
+        h("div", { class: "hstack" },
+          h("button", { class: "btn btn--primary", onclick: () => { applyRead(v); proposal.replaceChildren(); } }, icon("check"), "Apply"),
+          h("button", { class: "btn btn--quiet", onclick: () => proposal.replaceChildren() }, "Dismiss")))));
+  }
+  const okTime = s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s || "");
+  function applyRead(v) {
+    if (v.pair) d.pair = v.pair;
+    if (v.dir) { d.dir = v.dir; dirSeg.draw(d.dir); }
+    if (v.tf && ctx.lists.tfs.includes(v.tf)) { d.tf = v.tf; tfSeg.draw(d.tf); }
+    for (const k of ["entry", "sl", "tp"]) if (v[k] != null) d[k] = v[k];
+    if (okTime(v.openAt)) { d.openAt = v.openAt; d.open = v.openAt.slice(0, 10); }
+    if (okTime(v.closeAt)) { d.closeAt = v.closeAt; const c = v.closeAt.slice(0, 10); d.close = c > d.open ? c : null; }
+    // planned RR from the drawn position, unless the broker already gave the real result
+    if (d.pnl == null && d.entry != null && d.sl != null && d.tp != null && d.entry !== d.sl) {
+      const reward = Math.abs(d.tp - d.entry) / Math.abs(d.entry - d.sl);
+      if (d.result === "win") d.rr = +reward.toFixed(2); else if (d.result === "lose" && d.rr === "") d.rr = -1;
+      rrInput.value = d.rr === "" ? "" : Math.abs(d.rr);
+    }
+    touch(); drawChart();
+  }
+
+  // ---------- chart: the fixed position over real candles, timeframes and drawing tools ----------
+  // Firestore cannot hold arrays inside arrays, so a brush stroke is stored as a flat list
+  const packDrawings = list => list.map(x => x.k === "brush" ? { k: "brush", f: x.pts.flat() } : x);
+  const unpackDrawings = list => (list || []).map(x => x.k === "brush" ? { k: "brush", pts: Array.from({ length: x.f.length / 2 }, (_, i) => [x.f[2 * i], x.f[2 * i + 1]]) } : x);
+  const chartBox = h("div", { class: "pchart" });
+  const chartMsg = h("p", { class: "t-small c-3", style: "margin: 8px 0 0" });
+  const VIEW_TFS = ["M5", "M15", "H1", "H4", "D1", "W1"];
+  let viewTf = VIEW_TFS.includes(d.tf) ? d.tf : d.tf === "M30" ? "H1" : "M15", tool = "cursor", chartSeq = 0;
+  const tfSwitch = h("div", { class: "seg", role: "radiogroup", "aria-label": "Chart timeframe" });
+  const drawTf = () => tfSwitch.replaceChildren(...VIEW_TFS.map(t => h("button", { type: "button", class: "seg__opt", role: "radio", "aria-checked": String(t === viewTf),
+    style: "min-height: 32px; padding: 0 10px", onclick: () => { if (t !== viewTf) { viewTf = t; drawTf(); drawChart(); } } }, t)));
+  drawTf();
+  const TOOLS = [["cursor", "Cursor", "cursor"], ["line", "Trend line", "trend"], ["h", "Horizontal line", "hline"], ["rect", "Rectangle", "rect"], ["brush", "Brush", "brush"], ["erase", "Eraser", "eraser"]];
+  const toolSwitch = h("div", { class: "seg", role: "radiogroup", "aria-label": "Drawing tool" });
+  const drawTools = () => toolSwitch.replaceChildren(...TOOLS.map(([k, label, ic]) => h("button", { type: "button", class: "seg__opt", role: "radio", "aria-checked": String(k === tool),
+    title: label, "aria-label": label, style: "min-height: 32px; padding: 0 9px", onclick: () => { tool = k; drawTools(); liveChart?.setTool(k); } }, icon(ic, "i--16"))));
+  drawTools();
+  const clearBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", title: "Remove all drawings", onclick: () => liveChart?.clear() }, "Clear");
+  const undoBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", title: "Undo the last drawing (Ctrl+Z)", onclick: () => liveChart?.undo() }, "Undo");
+  const toolbar = h("div", { class: "chart-tools" }, tfSwitch, h("span", { class: "spacer" }), toolSwitch, undoBtn, clearBtn);
+  async function drawChart() {
+    const seq = ++chartSeq;
+    liveChart?.destroy(); liveChart = null; chartBox.replaceChildren();
+    if (d.entry == null || (d.sl == null && d.tp == null) || !d.pair || !d.open) {
+      chartMsg.textContent = "Entry, stop and take come from the broker sync or from Read with Gemini; then the position shows here.";
+      chartBox.hidden = true; toolbar.hidden = true; return;
+    }
+    chartBox.hidden = false; toolbar.hidden = false;
+    const tf = viewTf, step = TF_MIN[tf] * 60;
+    const from = wallToSec(d.openAt || d.open + "T08:00"), to = wallToSec(d.closeAt || (d.close || d.open) + (d.closeAt ? "" : "T20:00"));
+    const now = Math.floor(Date.now() / 1000) - new Date().getTimezoneOffset() * 60; // wall clock, like the candles
+    chartMsg.textContent = "Loading candles…";
+    try {
+      const bars = await getCandles({ pair: d.pair, tf, from: from - 90 * step, to: Math.min(Math.max(to + 50 * step, from + 150 * step), now), keys: await getKeys(), near: d.entry });
+      if (seq !== chartSeq) return;
+      if (!bars.length) { chartMsg.textContent = "No candles for this date."; return; }
+      const mounted = await (await import("../chart.js")).mountChart(chartBox, {
+        bars, pair: d.pair, pos: { entry: d.entry, sl: d.sl, tp: d.tp, from, to }, drawings: unpackDrawings(d.drawings),
+        onDrawings: list => { d.drawings = packDrawings(list); touch(); },
+        onToolDone: () => { tool = "cursor"; drawTools(); },
+      });
+      // the page may have changed while the chart library loaded
+      if (seq !== chartSeq || !chartBox.isConnected) { mounted.destroy(); return; }
+      liveChart = mounted;
+      if (tool !== "cursor") liveChart.setTool(tool);
+      chartMsg.textContent = `${d.pair} · ${tf} · drawings are saved with the trade`;
+    } catch (e) { if (seq === chartSeq) { chartMsg.textContent = e.message; chartBox.hidden = true; } }
   }
 
   // ---------- autosave ----------
@@ -284,7 +414,9 @@ export function render(ctx, { id }) {
     h("div", { class: "trade-grid" }, form,
       h("section", { class: "vstack", style: "gap: 12px" },
         h("div", { class: "hstack" }, h("h2", { class: "t-sub" }, "Screenshots"), count, h("span", { class: "spacer" }),
-          h("span", { class: "t-small c-3 hstack", style: "gap: 6px; font-weight: 600" }, "Select a slot, then ", h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V"))),
-        slotGrid)));
+          h("span", { class: "t-small c-3 hstack", style: "gap: 6px; font-weight: 600" }, "Select a slot, then ", h("span", { class: "kbd" }, "Ctrl"), h("span", { class: "kbd" }, "V")), readBtn),
+        slotGrid, proposal)),
+    h("section", { class: "section" }, h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "Position on chart")), toolbar, chartBox, chartMsg));
+  drawChart();
   return root;
 }

@@ -1,4 +1,5 @@
-import { h, icon, fbSelect, monthLabel, range, dayMon, daysLabel, pct, rr, rrFixed, money, tone, RESULT, DIR } from "../ui.js";
+import { fbSelect, openCalendar } from "../controls.js";
+import { h, icon, fullDate, monthLabel, range, dayMon, daysLabel, pct, rr, rrFixed, money, tone, RESULT, DIR } from "../ui.js";
 import { filterTrades, periodRange, byMonth, byKey, stats, balance } from "../calc.js";
 
 const PERIODS = [["all", "All time"], ["week", "This week"], ["month", "This month"], ["quarter", "This quarter"], ["custom", "Custom range"]];
@@ -18,11 +19,16 @@ export function filterBar(ctx, { full = true, style = "margin: 12px -10px 0" } =
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
   const pairs = [...new Set([...ctx.lists.pairs.filter(p => !p.hidden).map(p => p.name), ...ctx.trades.map(t => t.pair).filter(Boolean)])];
   const nMore = [ui.pair, ui.dir, ui.result].filter(Boolean).length;
+  const dateFb = (key, k) => {
+    const b = h("button", { type: "button", class: "fb" + (ui[k] ? " is-set" : ""), "aria-haspopup": "dialog", "aria-expanded": "false",
+      onclick: () => openCalendar(b, { value: ui[k] || null, onpick: v => set(k, v || ""), clearable: true, label: key }) },
+      h("span", { class: "fb__key" }, key), ui[k] ? fullDate(ui[k]) : "Any", icon("cal", "i--16"));
+    return b;
+  };
   return h("div", { class: "filterbar", role: "toolbar", "aria-label": "Filters", style },
     fbSelect({ value: ui.period, options: PERIODS, onchange: v => set("period", v), set: true }),
     ui.period === "custom" && [
-      h("label", { class: "fb" }, h("span", { class: "fb__key" }, "From"), h("input", { type: "date", value: ui.from, onchange: e => set("from", e.target.value) })),
-      h("label", { class: "fb" }, h("span", { class: "fb__key" }, "To"), h("input", { type: "date", value: ui.to, onchange: e => set("to", e.target.value) }))],
+      dateFb("From", "from"), dateFb("To", "to")],
     fbSelect({ value: ui.accountId, options: [["", "All accounts"], ...accs.map(a => [a.id, a.name]), ["none", "No account"]], onchange: v => set("accountId", v), set: true }),
     full && [
       h("span", { class: "filterbar__sep", "aria-hidden": "true" }),

@@ -69,6 +69,7 @@ function render(fromData = false) {
   const v = view(), p = params(hash.match(re));
   // forms keep their in-progress edits when data arrives from the server
   if (fromData && current?.view === v && current.hash === hash && (v.keepOnData === true || v.keepOnData?.())) return;
+  if (current?.view !== v) current?.view.unmount?.();
   current = { view: v, hash };
   main.replaceChildren(h("div", { class: "container" }, banner, v.render(ctx, p)));
   if (!fromData) scrollTo(0, 0);
@@ -105,4 +106,9 @@ addEventListener("keydown", e => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) || document.querySelector(".viewer--overlay")) return;
   e.preventDefault(); ctx.go("#/trade/new");
 });
-if ("serviceWorker" in navigator && (!LOCAL || location.search.includes("sw=1"))) navigator.serviceWorker.register("/sw.js");
+if ("serviceWorker" in navigator && (!LOCAL || location.search.includes("sw=1"))) {
+  // the worker serves the cached app first; once a new version takes over, reload into it right away
+  const hadWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) location.reload(); });
+  navigator.serviceWorker.register("/sw.js");
+}
