@@ -12,7 +12,9 @@ addEventListener("resize", closeOpen);
 function popover(anchor, panel, { onclose, label } = {}) {
   closeOpen();
   const sheet = phone.matches;
-  const scrim = sheet ? h("div", { class: "scrim", onclick: () => close() }) : null;
+  // the tap that closes a sheet must not also press whatever lies under the dimmed page
+  const swallow = e => { e.preventDefault(); e.stopPropagation(); };
+  const scrim = sheet ? h("div", { class: "scrim", onpointerdown: swallow, onclick: e => { swallow(e); close(); } }) : null;
   const pop = h("div", { class: "pop" + (sheet ? " pop--sheet" : ""), role: "dialog", "aria-label": label }, panel);
   const away = e => { if (!pop.contains(e.target) && !anchor.contains(e.target)) close(); };
   const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); anchor.focus(); } };
@@ -33,7 +35,8 @@ function popover(anchor, panel, { onclose, label } = {}) {
     pop.style.left = left + "px";
     pop.style.top = (below ? r.bottom + 6 : r.top - ht - 6) + "px";
   }
-  setTimeout(() => { if (open?.el === pop) { addEventListener("pointerdown", away, true); addEventListener("scroll", scroll, true); } });
+  // a sheet is closed by its scrim; a popover by a tap anywhere else
+  setTimeout(() => { if (open?.el === pop) { if (!sheet) addEventListener("pointerdown", away, true); addEventListener("scroll", scroll, true); } });
   addEventListener("keydown", key, true);
   anchor.setAttribute("aria-expanded", "true");
   open = { el: pop, close };

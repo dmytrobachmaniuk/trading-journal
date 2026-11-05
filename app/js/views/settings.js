@@ -128,11 +128,9 @@ function news(ctx) {
     h("div", { class: "list" },
       h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
         h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Show Forex Factory news"),
-          h("span", { class: "srow__sub" }, "Around each trade, a mark in the journal and a news filter. Collected from Nov 2026 on.")),
+          h("span", { class: "srow__sub" }, "High-impact (red) events around each trade, a mark in the journal and a news filter. Collected from Nov 2026 on.")),
         h("div", { class: "seg" }, ["Off", "On"].map((l, i) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String(np.on === !!i), onclick: () => save({ on: !!i }) }, l)))),
-      np.on && h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
-        h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Impact"), h("span", { class: "srow__sub" }, "The lowest impact shown on a trade")),
-        h("div", { class: "seg" }, [[3, "High"], [2, "+ Medium"], [1, "All"]].map(([v, l]) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String(np.impact === v), onclick: () => save({ impact: v }) }, l))))));
+      ));
 }
 
 function data(ctx) {

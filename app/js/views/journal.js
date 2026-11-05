@@ -17,7 +17,7 @@ export function journalNews(ctx) {
   const np = newsPrefs(ctx.lists);
   if (!np.on) return null;
   const data = allNews(() => ctx.refresh());
-  return data ? newsIndex(ctx.rich, data, np.impact) : null;
+  return data ? newsIndex(ctx.rich, data, 3) : null;
 }
 const newsFlag = t => newsMarks?.get(t.id)?.during ? h("span", { class: "newsflag", title: "High-impact news during the trade", "aria-label": "News during the trade" }) : null;
 

@@ -332,10 +332,12 @@ export function render(ctx, { id }) {
   const drawTools = () => toolSwitch.replaceChildren(...TOOLS.map(([k, label, ic]) => h("button", { type: "button", class: "seg__opt", role: "radio", "aria-checked": String(k === tool),
     title: label, "aria-label": label, style: "min-height: 32px; padding: 0 9px", onclick: () => { tool = k; drawTools(); liveChart?.setTool(k); } }, icon(ic, "i--16"))));
   drawTools();
-  const clearBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", title: "Remove all drawings", onclick: () => liveChart?.clear() }, "Clear");
-  const undoBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", title: "Undo the last drawing (Ctrl+Z)", onclick: () => liveChart?.undo() }, "Undo");
+  // on a phone these show their icons only, so a Delete button appearing does not push the row out
+  const toolBtn = (ic, label, title, onclick, extra = {}) => h("button", { type: "button", class: "btn btn--quiet btn--sm", title, "aria-label": label, onclick, ...extra }, icon(ic, "i--16"), h("span", { class: "lbl" }, label));
+  const clearBtn = toolBtn("trash", "Clear", "Remove all drawings", () => liveChart?.clear());
+  const undoBtn = toolBtn("undo", "Undo", "Undo the last drawing (Ctrl+Z)", () => liveChart?.undo());
   // phones have no Delete key: the selected drawing gets its own button
-  const delBtn = h("button", { type: "button", class: "btn btn--quiet btn--sm", hidden: true, title: "Delete the selected drawing (Delete)", onclick: () => liveChart?.deleteSelected() }, "Delete");
+  const delBtn = toolBtn("x", "Delete", "Delete the selected drawing (Delete)", () => liveChart?.deleteSelected(), { hidden: true });
   const toolbar = h("div", { class: "chart-tools" }, tfSwitch, h("span", { class: "spacer" }), h("div", { class: "chart-tools__draw" }, toolSwitch, delBtn, undoBtn, clearBtn));
   async function drawChart() {
     const seq = ++chartSeq;
@@ -419,13 +421,14 @@ export function render(ctx, { id }) {
     const head = h("div", { class: "section__head" }, h("h2", { class: "t-sub" }, "News"), h("span", { class: "t-small c-3" }, "Forex Factory"));
     if (!data) return newsBox.replaceChildren(head, h("p", { class: "t-small c-3" }, "Loading…"));
     if (!covered(d, data.since)) return newsBox.replaceChildren(head, h("p", { class: "t-small c-3" }, data.error ? "News is unavailable right now." : `News is collected from ${data.since ? range(data.since) : "now"} on; this trade is older.`));
-    const list = tradeNews(d, data.events, { minImpact: np.impact });
+    // only red-folder events belong on a trade
+    const list = tradeNews(d, data.events, { minImpact: 3 });
     newsBox.replaceChildren(head, list.length ? h("div", { class: "list news" }, ...list.map(e => h("div", { class: "news__row" + (e.during ? " is-during" : "") },
       h("span", { class: "news__time num" }, e.wall.slice(11)), h("span", { class: "impact impact--" + e.impact, title: IMPACT[e.impact] + " impact" }),
       h("span", { class: "news__cur" }, e.cur), h("span", { class: "news__title" }, e.title),
       h("span", { class: "news__nums t-small c-3 num" }, [e.f && "f " + e.f, e.p && "p " + e.p].filter(Boolean).join(" · ")),
       e.during ? h("span", { class: "news__tag" }, "during") : null)))
-      : h("p", { class: "t-small c-3" }, `No ${np.impact >= 3 ? "high-impact " : ""}news for ${d.pair} around this trade.`));
+      : h("p", { class: "t-small c-3" }, `No high-impact news for ${d.pair} around this trade.`));
   }
   const p0 = problem();
   if (created) setStatus("saved"); else setStatus("missing", p0 || "Enter RR to save");
