@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalize, weekKey, merge, weeksBetween } from "../workers/news/ff.js";
+import { normalize, weekKey, merge, weeksBetween, missingCurrentWeek } from "../workers/news/ff.js";
 
 // trades are on the broker's wall clock; pin the zone the owner trades in
 process.env.TZ = "Europe/Kiev";
@@ -131,4 +131,11 @@ test("the live feed keeps only the last 12 hours", () => {
   const items = ["2026-11-05T11:59:00Z", "2026-11-05T00:00:00Z", "2026-11-04T23:59:00Z"].map(t => ({ t, title: t }));
   assert.deepEqual(recent(items, 12, now).map(i => i.t), ["2026-11-05T11:59:00Z", "2026-11-05T00:00:00Z"]);
   assert.equal(recent(items, 1, now).length, 1);
+});
+
+test("a new week with nothing stored is collected on request; past weeks are not", () => {
+  const now = "2026-11-09T07:00:00.000Z", weeks = ["2026-11-01", "2026-11-08"];
+  assert.equal(missingCurrentWeek(weeks, ["[]", null], now), true);
+  assert.equal(missingCurrentWeek(weeks, ["[]", "[]"], now), false);
+  assert.equal(missingCurrentWeek(["2026-11-01"], [null], now), false, "a past week cannot be fetched any more");
 });

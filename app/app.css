@@ -186,7 +186,7 @@
 .seg__opt { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; font-weight: 700; color: var(--text-2); cursor: pointer; transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
 .seg:not(.seg--block) .seg__opt { flex: none; white-space: nowrap; }
 .seg__opt:hover, .seg__opt.is-hover { color: var(--text-1); background: var(--surface-3); }
-.seg__opt[aria-checked="true"] { background: var(--surface-raised); color: var(--text-1); box-shadow: 0 0 0 1px var(--line-strong); }
+.seg__opt[aria-checked="true"], .seg__opt[aria-pressed="true"] { background: var(--surface-raised); color: var(--text-1); box-shadow: 0 0 0 1px var(--line-strong); }
 .seg__opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .seg__opt[disabled] { color: var(--text-disabled); cursor: not-allowed; background: transparent; }
 .seg--lg .seg__opt { min-height: 46px; font-size: 15px; }

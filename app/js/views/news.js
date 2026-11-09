@@ -44,7 +44,7 @@ function drawCalendar(ctx, data) {
         h("span", { class: "news__nums t-small c-3 num" }, [e.f && "f " + e.f, e.p && "p " + e.p].filter(Boolean).join(" · ")),
         isNext ? h("span", { class: "news__tag" }, until(Date.parse(e.t) - now)) : null);
     }))))
-    : [h("p", { class: "t-small c-3" }, data.error ? "The calendar is unavailable right now." : "Nothing at this impact for these currencies this week.")];
+    : [h("p", { class: "t-small c-3" }, data.error ? "The calendar is unavailable right now." : data.events?.length ? "Nothing at this impact for these currencies this week." : "This week's calendar has not arrived yet. It is collected every hour.")];
   calBox.replaceChildren(controls, ...body);
 }
 

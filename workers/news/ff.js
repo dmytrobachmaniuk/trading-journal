@@ -36,3 +36,9 @@ export function weeksBetween(from, to) {
   }
   return out;
 }
+
+// the current week was asked for and nothing is stored for it
+export function missingCurrentWeek(weeks, stored, nowIso) {
+  const i = weeks.indexOf(weekKey(nowIso));
+  return i >= 0 && !stored[i];
+}

@@ -2,9 +2,9 @@ name = "space-news"
 main = "index.js"
 compatibility_date = "2026-10-01"
 
-# every 6 hours; Forex Factory asks to be polled rarely
+# every hour: the feed changes week on Sunday and a single failed run must not cost a day
 [triggers]
-crons = ["17 */6 * * *"]
+crons = ["17 * * * *"]
 
 # created by `npx wrangler kv namespace create NEWS`
 [[kv_namespaces]]
