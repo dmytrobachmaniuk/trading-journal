@@ -8,6 +8,7 @@ import * as accounts from "./views/accounts.js";
 import * as settings from "./views/settings.js";
 import * as strategy from "./views/strategy.js";
 import * as newsView from "./views/news.js";
+import { watchAlerts } from "./alerts.js";
 
 const root = document.getElementById("root");
 // app context handed to every view
@@ -103,6 +104,7 @@ watchAuth(user => {
     ctx.accounts = s.accounts; ctx.trades = s.trades; ctx.lists = s.lists;
     ctx.rich = enrich(s.trades, s.accounts);
     render(true);
+    watchAlerts(ctx);
   });
 });
 addEventListener("hashchange", () => render());

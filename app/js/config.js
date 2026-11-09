@@ -8,5 +8,7 @@ export const firebaseConfig = {
   appId: "1:145625760036:web:86dca831b8c281054e33b1",
 };
 
-// space-news Worker (spec 009): Forex Factory news collected every 6 hours
+// space-news Worker (spec 009): Forex Factory news collected every hour
 export const newsApi = "https://space-news.space-journal.workers.dev";
+// public half of the key that signs news alerts (spec 013); the private half is a Worker secret
+export const vapidPublic = "BKGjeJB5M95lNzywD4AYDScIQtFAKcnevovcoZuJkB5cl2wlphEvprnEr5MdC7BUQOtfvNfGaZE9Gm63uhHCW-s";

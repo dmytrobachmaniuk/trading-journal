@@ -5,6 +5,7 @@
 // Forex Factory has no history API, so history starts on the first run.
 import { FEED, normalize, weekKey, merge, weeksBetween, missingCurrentWeek } from "./ff.js";
 import { SOURCES, parseRss, mergeLive } from "./live.js";
+import { dueAt, upcoming, validSub, subKey, send, MAX_SUBS, LEAD } from "./push.js";
 
 const ORIGINS = ["https://space-journal.web.app", "http://localhost:5000", "http://127.0.0.1:5000"];
 
@@ -56,16 +57,47 @@ async function live() {
     items: mergeLive(results.map(r => r.items)) };
 }
 
+// every minute: pushes each device whose currencies have a red event due in 10 minutes
+async function alerts(env, scheduled) {
+  const due = dueAt(JSON.parse(await env.NEWS.get("w:" + weekKey(new Date(scheduled + LEAD).toISOString())) || "[]"), scheduled);
+  if (!due.length) return;
+  const { keys } = await env.NEWS.list({ prefix: "sub:" }), jwk = JSON.parse(env.VAPID_JWK);
+  await Promise.all(keys.filter(k => due.some(e => k.metadata?.cur.includes(e.cur))).map(async k => {
+    if (await send(jwk, k.metadata.e).catch(() => "error") === "gone") await env.NEWS.delete(k.name);
+  }));
+}
+
+// subscribe, unsubscribe, and what a device should show when a push wakes it
+async function push(req, env, path, headers) {
+  const reply = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...headers, "cache-control": "no-store" } });
+  if (req.method !== "POST" || !headers["access-control-allow-origin"]) return reply({ error: "forbidden" }, 403);
+  const body = await req.json().catch(() => null), key = body?.endpoint ? await subKey(String(body.endpoint)) : null;
+  if (!key) return reply({ error: "endpoint is required" }, 400);
+  if (path === "/push/unsubscribe") { await env.NEWS.delete(key); return reply({ ok: true }); }
+  if (path === "/push/due") {
+    const { metadata } = await env.NEWS.getWithMetadata(key), now = Date.now();
+    const events = metadata ? upcoming(JSON.parse(await env.NEWS.get("w:" + weekKey(new Date(now).toISOString())) || "[]"), metadata.cur, now) : [];
+    return reply({ events });
+  }
+  if (path !== "/push/subscribe" || !validSub(body)) return reply({ error: "bad subscription" }, 400);
+  const known = await env.NEWS.getWithMetadata(key);
+  if (!known.metadata && (await env.NEWS.list({ prefix: "sub:", limit: MAX_SUBS })).keys.length >= MAX_SUBS) return reply({ error: "full" }, 429);
+  await env.NEWS.put(key, "1", { metadata: { e: body.endpoint, cur: body.cur } });
+  const sent = body.test ? await send(JSON.parse(env.VAPID_JWK), body.endpoint).catch(() => "error") : "skipped";
+  return reply({ ok: true, sent });
+}
+
 function cors(req) {
   const o = req.headers.get("origin");
   return ORIGINS.includes(o) ? { "access-control-allow-origin": o, vary: "origin" } : {};
 }
 
 export default {
-  async scheduled(_, env, ctx) { ctx.waitUntil(collect(env)); },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(ev.cron === "* * * * *" ? alerts(env, ev.scheduledTime) : collect(env)); },
   async fetch(req, env) {
     const url = new URL(req.url), h = { "content-type": "application/json", "cache-control": "public, max-age=900", ...cors(req) };
-    if (req.method === "OPTIONS") return new Response(null, { headers: { ...h, "access-control-allow-methods": "GET" } });
+    if (req.method === "OPTIONS") return new Response(null, { headers: { ...h, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type" } });
+    if (url.pathname.startsWith("/push/")) return push(req, env, url.pathname, h);
     if (url.pathname === "/live") {
       // one shared copy per minute at the edge, so the sources are asked rarely
       const cache = caches.default, key = new Request(url.origin + "/live");

@@ -777,3 +777,11 @@ button.badge { border: 0; font: inherit; font-size: 12px; font-weight: 800; curs
 .chart-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .chart-tools__draw { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 @media (max-width: 760px) { .chart-tools__draw .lbl { display: none; } .chart-tools__draw .btn--sm { padding: 0 9px; } }
+
+/* alert before red news (spec 013) */
+.newsalerts { position: fixed; top: 16px; right: 16px; z-index: 75; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px)); }
+.newsalert { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-1); color: var(--text-1); box-shadow: var(--shadow-1); animation: toast-in var(--dur-2) var(--ease); }
+.newsalert__head { display: flex; align-items: center; gap: 8px; }
+.newsalert__head .num { margin-left: auto; }
+.newsalert__row { display: flex; gap: 8px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.newsalert__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }

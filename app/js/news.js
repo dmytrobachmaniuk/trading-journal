@@ -77,6 +77,13 @@ export function newsIndex(trades, data, minImpact = 3) {
 // the journal's news option: off unless the trader turned it on in Settings
 export const newsPrefs = (lists, ready = newsReady) => ({ on: ready && !!lists?.news?.on, impact: lists?.news?.impact ?? 3 });
 
+// alerts before red news (spec 013): red events of `currencies` starting within `lead`, not shown yet
+export const alertKey = e => `${e.t}|${e.cur}|${e.title}`;
+export const dueAlerts = (events, currencies, now, shown, lead = 10 * 60_000) => events.filter(e => {
+  const d = Date.parse(e.t) - now;
+  return e.impact === 3 && currencies.has(e.cur) && d > 0 && d <= lead && !shown.has(alertKey(e));
+});
+
 // ---------- loader: one request per range, kept for the session ----------
 const cache = new Map();
 export function loadNews(from, to) {

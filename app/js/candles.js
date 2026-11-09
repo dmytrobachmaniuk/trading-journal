@@ -69,21 +69,43 @@ export async function getCandles({ pair, tf, from, to, keys, near }) {
 }
 
 // ---------- Capital.com: a session (CST + X-SECURITY-TOKEN) lives 10 minutes after the last call ----------
+// Capital.com allows about one sign-in a second: requests made together share one sign-in, a refused one
+// is repeated after a pause, and after that the service is left alone for a while
 let capSession = null; // { cst, token, at, who, base }
-async function capitalSession(keys, fresh) {
+let capLogin = null, capBusy = null; // { who, p }, { who, until }
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const TOO_MANY = /too.?many/i, RETRY = [1100, 2500], BUSY_MS = 30_000;
+const BUSY = "Capital.com is busy right now. Try again in a minute";
+
+function capitalSession(keys, fresh) {
   const who = keys.capKey + "|" + keys.capEmail;
-  if (!fresh && capSession && capSession.who === who && Date.now() - capSession.at < 8 * 60_000) return capSession;
+  if (capLogin?.who === who) return capLogin.p;
+  if (!fresh && capSession && capSession.who === who && Date.now() - capSession.at < 8 * 60_000) return Promise.resolve(capSession);
+  if (capBusy?.who === who && Date.now() < capBusy.until) return Promise.reject(new Error(BUSY));
+  const p = capitalSignIn(keys, who).finally(() => { capLogin = null; });
+  capLogin = { who, p };
+  return p;
+}
+
+async function capitalSignIn(keys, who) {
   let code;
   for (const base of CAPITAL_HOSTS) {
-    const r = await fetch(`${base}/session`, {
-      method: "POST", headers: { "X-CAP-API-KEY": keys.capKey, "content-type": "application/json" },
-      body: JSON.stringify({ identifier: keys.capEmail, password: keys.capPass, encryptedPassword: false }),
-    });
+    let r;
+    for (let i = 0; ; i++) {
+      r = await fetch(`${base}/session`, {
+        method: "POST", headers: { "X-CAP-API-KEY": keys.capKey, "content-type": "application/json" },
+        body: JSON.stringify({ identifier: keys.capEmail, password: keys.capPass, encryptedPassword: false }),
+      });
+      if (r.ok) break;
+      code = String((await r.json().catch(() => ({}))).errorCode || r.status);
+      if (!(r.status === 429 || TOO_MANY.test(code))) break;
+      if (i === RETRY.length) { capBusy = { who, until: Date.now() + BUSY_MS }; throw new Error(BUSY); }
+      await sleep(RETRY[i]);
+    }
     if (r.ok) {
       capSession = { cst: r.headers.get("CST"), token: r.headers.get("X-SECURITY-TOKEN"), at: Date.now(), who, base };
       return capSession;
     }
-    code = String((await r.json().catch(() => ({}))).errorCode || r.status);
     // no account in this environment (e.g. no demo account yet): try the next one
     if (!/null\.accountId|account.not.found/i.test(code)) break;
   }
@@ -107,6 +129,8 @@ async function fromCapital(epic, tf, from, to, keys) {
       { headers: { CST: s.cst, "X-SECURITY-TOKEN": s.token } });
     let r = await get();
     if (r.status === 401) { s = await capitalSession(keys, true); r = await get(); }
+    if (r.status === 429) { await sleep(RETRY[0]); r = await get(); }
+    if (r.status === 429) throw new Error(BUSY);
     if (r.status === 404) throw new Error(`Capital.com has no ${epic}`);
     if (!r.ok) {
       const code = (await r.json().catch(() => ({}))).errorCode || r.status;

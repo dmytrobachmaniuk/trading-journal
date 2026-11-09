@@ -3,6 +3,7 @@ import { saveLists, getShot, getKeys, saveKeys, SLOTS } from "../db.js";
 import { selectField } from "../controls.js";
 import { plan, fillShots } from "../autoshots.js";
 import { newsPrefs, newsReady } from "../news.js";
+import { alertsOn, setAlerts, isPhone } from "../alerts.js";
 
 const GROUPS = ["Forex", "Metals", "Indices", "Crypto", "Other"];
 let adding = false, addingTf = false;
@@ -130,6 +131,14 @@ function news(ctx) {
         h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Show Forex Factory news"),
           h("span", { class: "srow__sub" }, "High-impact (red) events around each trade, a mark in the journal and a news filter. Collected from Nov 2026 on.")),
         h("div", { class: "seg" }, ["Off", "On"].map((l, i) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String(np.on === !!i), onclick: () => save({ on: !!i }) }, l)))),
+      h("div", { class: "srow", style: "flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px" },
+        h("span", { class: "srow__main" }, h("span", { class: "srow__title" }, "Alert 10 min before red news"),
+          h("span", { class: "srow__sub" }, (isPhone() ? "A notification on this phone" : "A popup while Space is open on this computer") + ", for your starred pairs.")),
+        h("div", { class: "seg" }, ["Off", "On"].map((l, i) => h("button", { type: "button", class: "seg__opt", "aria-pressed": String(alertsOn() === !!i), onclick: async () => {
+          const problem = await setAlerts(!!i, ctx);
+          if (problem) toast(problem, "err");
+          ctx.refresh();
+        } }, l)))),
       ));
 }
 

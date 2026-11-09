@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { dueAlerts, alertKey } from "../app/js/news.js";
+import { dueAt, upcoming, validSub, vapid } from "../workers/news/push.js";
 import { normalize, weekKey, merge, weeksBetween, missingCurrentWeek } from "../workers/news/ff.js";
 
 // trades are on the broker's wall clock; pin the zone the owner trades in
@@ -138,4 +140,41 @@ test("a new week with nothing stored is collected on request; past weeks are not
   assert.equal(missingCurrentWeek(weeks, ["[]", null], now), true);
   assert.equal(missingCurrentWeek(weeks, ["[]", "[]"], now), false);
   assert.equal(missingCurrentWeek(["2026-11-01"], [null], now), false, "a past week cannot be fetched any more");
+});
+
+test("a red event is due in exactly one minutely run, ten minutes ahead", () => {
+  const ev = { t: "2026-11-10T13:30:00.000Z", impact: 3, cur: "USD", title: "CPI" }, at = m => Date.parse(`2026-11-10T13:${m}:00.000Z`);
+  assert.deepEqual([18, 19, 20, 21, 22].filter(m => dueAt([ev], at(m)).length), [20]);
+  assert.equal(dueAt([{ ...ev, impact: 2 }], at(20)).length, 0);
+});
+
+test("a device is shown only its own currencies", () => {
+  const ev = { t: "2026-11-10T13:30:00.000Z", impact: 3, cur: "USD", title: "CPI" }, now = Date.parse("2026-11-10T13:20:05.000Z");
+  assert.equal(upcoming([ev], ["USD"], now).length, 1);
+  assert.equal(upcoming([ev], ["EUR"], now).length, 0);
+});
+
+test("only real push services and currency codes are accepted", () => {
+  assert.equal(validSub({ endpoint: "https://fcm.googleapis.com/fcm/send/x", cur: ["USD"] }), true);
+  assert.equal(validSub({ endpoint: "https://web.push.apple.com/x", cur: [] }), true);
+  assert.equal(validSub({ endpoint: "https://evil.example/x", cur: ["USD"] }), false);
+  assert.equal(validSub({ endpoint: "http://fcm.googleapis.com/x", cur: ["USD"] }), false);
+  assert.equal(validSub({ endpoint: "https://fcm.googleapis.com/x", cur: ["usd<"] }), false);
+});
+
+test("the VAPID header is signed for the push service's origin", async () => {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const { key_ops, ext, ...jwk } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const [, jwt] = (await vapid(jwk, "https://fcm.googleapis.com/fcm/send/x")).match(/^vapid t=([^,]+),k=/);
+  const [head, body, sig] = jwt.split(".");
+  assert.equal(JSON.parse(Buffer.from(body, "base64url")).aud, "https://fcm.googleapis.com");
+  assert.equal(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pair.publicKey, Buffer.from(sig, "base64url"), Buffer.from(head + "." + body)), true);
+});
+
+test("the popup picks starred red events inside ten minutes, once", () => {
+  const ev = { t: "2026-11-10T13:30:00.000Z", impact: 3, cur: "USD", title: "CPI" }, now = Date.parse("2026-11-10T13:25:00.000Z"), usd = new Set(["USD"]);
+  assert.equal(dueAlerts([ev], usd, now, new Set()).length, 1);
+  assert.equal(dueAlerts([ev], usd, now, new Set([alertKey(ev)])).length, 0);
+  assert.equal(dueAlerts([ev], new Set(["EUR"]), now, new Set()).length, 0);
+  assert.equal(dueAlerts([ev], usd, Date.parse("2026-11-10T13:10:00.000Z"), new Set()).length, 0);
 });

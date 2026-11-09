@@ -2,9 +2,10 @@ name = "space-news"
 main = "index.js"
 compatibility_date = "2026-10-01"
 
-# every hour: the feed changes week on Sunday and a single failed run must not cost a day
+# hourly: the feed changes week on Sunday and a single failed run must not cost a day
+# every minute: alerts before red news (spec 013)
 [triggers]
-crons = ["17 * * * *"]
+crons = ["17 * * * *", "* * * * *"]
 
 # created by `npx wrangler kv namespace create NEWS`
 [[kv_namespaces]]

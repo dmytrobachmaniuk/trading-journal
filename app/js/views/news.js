@@ -16,7 +16,7 @@ const LIVE_HOURS = 12;
 const SRC = { fxstreet: "FXStreet", financialjuice: "FinancialJuice", truth: "Trump" };
 
 // Sunday..Saturday of this week, as Forex Factory counts it
-function week() {
+export function week() {
   const d = new Date(); d.setDate(d.getDate() - d.getDay());
   const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
   const e = new Date(d); e.setDate(d.getDate() + 6);

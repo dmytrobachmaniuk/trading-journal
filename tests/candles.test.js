@@ -10,11 +10,12 @@ let calls;
 const json = (status, body, headers = {}) => ({ ok: status < 400, status, headers: { get: k => headers[k] }, json: async () => body });
 
 // a Capital.com stand-in: sessions per host, prices for whatever window is asked
-function capital({ demoAccount = true, expireOnce = false } = {}) {
+function capital({ demoAccount = true, expireOnce = false, refuse = 0 } = {}) {
   let expired = expireOnce;
   globalThis.fetch = async (url, init = {}) => {
     calls.push(url);
     if (url.endsWith("/session")) {
+      if (refuse-- > 0) return json(429, { errorCode: "error.too-many.requests" });
       if (!demoAccount && url.includes("demo-api")) return json(400, { errorCode: "error.null.accountId" });
       return json(200, {}, { CST: "cst", "X-SECURITY-TOKEN": "tok" });
     }
@@ -88,4 +89,28 @@ test("an expired session signs in again and repeats the request", async () => {
   const bars = await getCandles({ pair: "US500", tf: "H1", from: wallToSec("2026-03-02T10:00"), to: wallToSec("2026-03-02T12:00"), keys: { ...keys, capKey: "expire" } });
   assert.ok(bars.length > 0);
   assert.equal(calls.filter(u => u.endsWith("/session")).length, 2);
+});
+
+const range = { pair: "XAU", tf: "H1", from: wallToSec("2026-03-02T10:00"), to: wallToSec("2026-03-02T12:00") };
+
+test("requests made together share one sign-in", async () => {
+  capital();
+  const k = { ...keys, capKey: "together" };
+  await Promise.all(["H1", "M15", "H4"].map(tf => getCandles({ ...range, tf, keys: k })));
+  assert.equal(calls.filter(u => u.endsWith("/session")).length, 1);
+});
+
+test("a refused sign-in is repeated after a pause", async () => {
+  capital({ refuse: 1 });
+  assert.ok((await getCandles({ ...range, keys: { ...keys, capKey: "retry" } })).length > 0);
+  assert.equal(calls.filter(u => u.endsWith("/session")).length, 2);
+});
+
+test("when Capital.com keeps refusing it is left alone and the message is plain", async () => {
+  capital({ refuse: 99 });
+  const k = { ...keys, capKey: "busy" };
+  await assert.rejects(getCandles({ ...range, keys: k }), /busy right now/);
+  const tried = calls.filter(u => u.endsWith("/session")).length;
+  await assert.rejects(getCandles({ ...range, keys: k }), /busy right now/);
+  assert.equal(calls.filter(u => u.endsWith("/session")).length, tried);
 });
