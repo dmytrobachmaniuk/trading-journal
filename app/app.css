@@ -64,29 +64,29 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0E1118;
-  --surface-1: #161A23;
-  --surface-2: #1D222D;
-  --surface-3: #262C39;
-  --surface-raised: #2C3343;
-  --line: #262C38;
-  --line-strong: #3A4252;
-  --text-1: #ECEEF4;
-  --text-2: #B0B6C4;
-  --text-3: #8A91A2;
-  --text-disabled: #5A6172;
-  --accent: #8B85FF;
-  --accent-hover: #A19CFF;
-  --accent-soft: #24224A;
-  --accent-text: #ACA8FF;
-  --on-accent: #0E1118;
-  --profit: #4CC38A;  --profit-soft: #10291C;
-  --loss: #F07476;    --loss-soft: #351A1D;
-  --be: #9AA1B2;      --be-soft: #1F2430;
-  --warning: #E9B35A; --warning-soft: #2E2413;
-  --danger: #F07476;
-  --focus: #A19CFF;
-  --inverse-bg: #ECEEF4; --inverse-text: #151925; --inverse-action: #4C45D9;
+  --bg: #0B0D12;
+  --surface-1: #14171E;
+  --surface-2: #1B1F28;
+  --surface-3: #242934;
+  --surface-raised: #2B313D;
+  --line: #242934;
+  --line-strong: #3A4150;
+  --text-1: #E9EBF1;
+  --text-2: #AEB4C2;
+  --text-3: #8A91A3;
+  --text-disabled: #555C6B;
+  --accent: #625AF2;
+  --accent-hover: #7068FF;
+  --accent-soft: #211F42;
+  --accent-text: #A9A4FF;
+  --on-accent: #FFFFFF;
+  --profit: #3DD68C;  --profit-soft: #0F2A1E;
+  --loss: #FF6B6E;    --loss-soft: #3A1B1F;
+  --be: #9AA1B2;      --be-soft: #20242E;
+  --warning: #F2B95C; --warning-soft: #302512;
+  --danger: #FF6B6E;
+  --focus: #9F99FF;
+  --inverse-bg: #2B313D; --inverse-text: #E9EBF1; --inverse-action: #A9A4FF;
   --scrim: rgba(0,0,0,.6);
   --shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 6px 16px rgba(0,0,0,.35);
   --shadow-2: 0 12px 40px rgba(0,0,0,.55);
@@ -96,29 +96,29 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0E1118;
-    --surface-1: #161A23;
-    --surface-2: #1D222D;
-    --surface-3: #262C39;
-    --surface-raised: #2C3343;
-    --line: #262C38;
-    --line-strong: #3A4252;
-    --text-1: #ECEEF4;
-    --text-2: #B0B6C4;
-    --text-3: #8A91A2;
-    --text-disabled: #5A6172;
-    --accent: #8B85FF;
-    --accent-hover: #A19CFF;
-    --accent-soft: #24224A;
-    --accent-text: #ACA8FF;
-    --on-accent: #0E1118;
-    --profit: #4CC38A;  --profit-soft: #10291C;
-    --loss: #F07476;    --loss-soft: #351A1D;
-    --be: #9AA1B2;      --be-soft: #1F2430;
-    --warning: #E9B35A; --warning-soft: #2E2413;
-    --danger: #F07476;
-    --focus: #A19CFF;
-    --inverse-bg: #ECEEF4; --inverse-text: #151925; --inverse-action: #4C45D9;
+    --bg: #0B0D12;
+    --surface-1: #14171E;
+    --surface-2: #1B1F28;
+    --surface-3: #242934;
+    --surface-raised: #2B313D;
+    --line: #242934;
+    --line-strong: #3A4150;
+    --text-1: #E9EBF1;
+    --text-2: #AEB4C2;
+    --text-3: #8A91A3;
+    --text-disabled: #555C6B;
+    --accent: #625AF2;
+    --accent-hover: #7068FF;
+    --accent-soft: #211F42;
+    --accent-text: #A9A4FF;
+    --on-accent: #FFFFFF;
+    --profit: #3DD68C;  --profit-soft: #0F2A1E;
+    --loss: #FF6B6E;    --loss-soft: #3A1B1F;
+    --be: #9AA1B2;      --be-soft: #20242E;
+    --warning: #F2B95C; --warning-soft: #302512;
+    --danger: #FF6B6E;
+    --focus: #9F99FF;
+    --inverse-bg: #2B313D; --inverse-text: #E9EBF1; --inverse-action: #A9A4FF;
     --scrim: rgba(0,0,0,.6);
     --shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 6px 16px rgba(0,0,0,.35);
     --shadow-2: 0 12px 40px rgba(0,0,0,.55);
@@ -229,7 +229,6 @@
 .fb:hover, .fb.is-hover { background: var(--surface-2); color: var(--text-1); }
 .fb .i { color: var(--text-3); }
 .fb.is-set { color: var(--text-1); }
-.fb.is-set::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .fb__key { color: var(--text-3); font-weight: 600; }
 /* one Filters panel (spec 011) */
 .fpanel { display: flex; flex-direction: column; gap: 14px; padding: 10px; min-width: 300px; }
@@ -721,7 +720,7 @@ h1, h2, h3 { margin: 0; overflow-wrap: break-word; }
 /* Sign-in */
 .signin { min-height: 100dvh; display: grid; place-items: center; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
 .signin__box { width: min(360px, 100%); display: flex; flex-direction: column; gap: 16px; }
-.signin__mark { width: 64px; height: 64px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.signin__mark { width: 64px; height: 64px; border-radius: 20px; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center; }
 .signin__mark .i { width: 36px; height: 36px; stroke-width: 1.8; }
 .signin__g { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--text-2); }
 

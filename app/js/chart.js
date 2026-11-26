@@ -13,7 +13,7 @@ const THEMES = {
     stop: "rgba(120, 123, 134, 0.14)", target: "rgba(91, 110, 245, 0.13)", line: "rgba(80, 83, 94, 0.75)",
     tpLabel: "#5b6ef5", entryLabel: "#131722", entryText: "#ffffff", slLabel: "#787b86", ink: "#5b5bd6", inkSoft: "rgba(91, 91, 214, 0.07)" },
   // black down candles turn into light ones on the dark surface, like an inverted screenshot
-  dark: { text: "#8a91a2", up: "#a99bf2", down: "#e6e8ef", outline: "#e6e8ef", wick: "#8a91a2", cross: "#5a6172", crossLabel: "#2c3343",
+  dark: { text: "#8a91a3", up: "#a99bf2", down: "#e6e8ef", outline: "#e6e8ef", wick: "#8a91a3", cross: "#555c6b", crossLabel: "#2b313d",
     stop: "rgba(230, 232, 239, 0.08)", target: "rgba(139, 133, 255, 0.18)", line: "rgba(230, 232, 239, 0.55)",
     tpLabel: "#8b85ff", entryLabel: "#eceef4", entryText: "#0e1118", slLabel: "#5a6172", ink: "#9d98ff", inkSoft: "rgba(157, 152, 255, 0.08)" },
 };
