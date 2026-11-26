@@ -7,7 +7,11 @@ Read it and return:
 - symbol: as written in the chart (e.g. XAUUSD, EURUSD, GER40, NAS100), or null
 - timeframe: one of M1, M5, M15, M30, H1, H4, D1, read from the chart header or the spacing of the time axis, or null
 - direction: "long" if the target zone is above the entry, "short" if below
-- entry, stop_loss, take_profit: prices of the position tool, read from its labels or the right price axis
+- entry: the line between the two zones (often a dashed line), read from its label or the right price axis
+- take_profit: the FAR edge of the target zone (green or blue tint, the one with the "Target" label)
+- stop_loss: the FAR edge of the stop zone (red or grey tint, the one with the "Stop" label)
+  The coloured price labels on the right axis at the zone edges are the most reliable source; ignore the
+  last-price label of the current candle. Check: for a long take_profit > entry > stop_loss, for a short the reverse.
 - open_time, close_time: where the position box starts and ends on the time axis, as "YYYY-MM-DDTHH:MM";
   take the year and month from the screenshot header date when the axis shows only days
 Use null for anything you cannot read. Do not guess prices that are not visible.`;
@@ -82,6 +86,9 @@ export async function readScreenshot(dataUrl, key, onStep) {
         try { localStorage.setItem("gemini-model-v2", name); } catch {}
         const j = await r.json();
         const v = JSON.parse(j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}");
+        // when the prices sit on both sides of the entry, they decide the direction, not the colours
+        if (v.entry != null && v.stop_loss != null && v.take_profit != null && (v.take_profit > v.entry) !== (v.stop_loss > v.entry))
+          v.direction = v.take_profit > v.entry ? "long" : "short";
         return { pair: toPair(v.symbol), symbol: v.symbol, tf: v.timeframe?.toUpperCase() || null, dir: v.direction || null,
           entry: v.entry ?? null, sl: v.stop_loss ?? null, tp: v.take_profit ?? null, openAt: v.open_time || null, closeAt: v.close_time || null, model: name };
       }

@@ -785,3 +785,4 @@ button.badge { border: 0; font: inherit; font-size: 12px; font-weight: 800; curs
 .newsalert__head .num { margin-left: auto; }
 .newsalert__row { display: flex; gap: 8px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .newsalert__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.menu__opt:disabled { color: var(--text-3); cursor: default; background: transparent; }

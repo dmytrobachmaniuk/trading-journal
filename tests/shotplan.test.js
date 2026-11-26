@@ -26,13 +26,14 @@ test("a position needs an entry and a stop or a take", () => {
   assert.equal(hasPosition({ ...pos, entry: 0 }), true, "an entry of 0 is still a price");
 });
 
-test("the higher-timeframe idea is one step up; exit and entry ideas use the trade's own", () => {
+test("exit is the trade's own timeframe, then one and two steps up", () => {
   const now = wallToSec("2026-11-05T12:00");
   assert.equal(shotSpec(pos, "exit", now).tf, "M15");
-  assert.equal(shotSpec(pos, "ltf", now).tf, "M15");
+  assert.equal(shotSpec(pos, "ltf", now).tf, "H4");
   assert.equal(shotSpec(pos, "htf", now).tf, "H1");
   assert.equal(shotSpec({ ...pos, tf: "H1" }, "htf", now).tf, "H4");
-  assert.equal(shotSpec({ ...pos, tf: null }, "ltf", now).tf, "M15", "no timeframe falls back to M15");
+  assert.equal(shotSpec({ ...pos, tf: "H1" }, "ltf", now).tf, "D1");
+  assert.equal(shotSpec({ ...pos, tf: null }, "exit", now).tf, "M15", "no timeframe falls back to M15");
   for (const tf of Object.keys(UP)) assert.ok(TF_MIN[UP[tf]] > TF_MIN[tf]);
 });
 

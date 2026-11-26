@@ -4,12 +4,12 @@ import { newId, saveTrade, deleteTrade, saveShot, deleteShot, getShot, getKeys, 
 import { getCandles, wallToSec, secToWall, TF_MIN } from "../candles.js";
 import { readScreenshot } from "../gemini.js";
 import { compress, imageFrom } from "../images.js";
+import { slotTitle } from "../shotplan.js";
 import { dropdown, selectField, dateField } from "../controls.js";
 import { allNews, tradeNews, covered, newsPrefs, IMPACT } from "../news.js";
 
 export const keepOnData = true;
 export const unmount = () => { liveChart?.destroy(); liveChart = null; };
-const SLOT_TITLE = { exit: "Exit moment", htf: "Idea · higher TF", ltf: "Idea · entry TF" };
 
 let pasteTarget = null; // set while a trade page is on screen
 let liveChart = null;   // the chart of the trade page on screen, removed on the next render
@@ -28,7 +28,7 @@ addEventListener("paste", e => {
 });
 
 function lastAccount(ctx) {
-  const t = [...ctx.rich].reverse().find(t => t.accountId && ctx.accounts[t.accountId]);
+  const t = [...ctx.rich].reverse().find(t => t.accountId && ctx.accounts[t.accountId] && ctx.accounts[t.accountId].status !== "archive");
   return t?.accountId || Object.values(ctx.accounts).find(a => a.status !== "archive")?.id || null;
 }
 
@@ -56,6 +56,8 @@ export function render(ctx, { id }) {
   const pending = new Set(); // slots changed before a new trade first became valid
   let created = !!existing, sel = SLOTS.find(s => !d.shots[s]) || null, timer = null, saveSeq = 0;
 
+  const title = slot => slotTitle(slot, d.tf);
+  const relabel = () => SLOTS.forEach(s => labels[s] && (labels[s].textContent = title(s)));
   const root = h("div", { class: "trade-page" });
   const status = h("span", { class: "autosave", role: "status" });
   const hero = h("section", { class: "trade-hero" });
@@ -136,7 +138,7 @@ export function render(ctx, { id }) {
   };
   redraws.push(drawRR); drawRR();
   const riskInput = h("input", { class: "input input--num", inputMode: "decimal", value: d.risk, "aria-label": "Risk", oninput: e => set("risk", +e.target.value.replace(",", "."), 450) });
-  const tfSeg = seg(ctx.lists.tfs.map(t => [t, t]), d.tf, v => { d.tf = v; tfSeg.draw(v); touch(); }, { label: "Entry timeframe" });
+  const tfSeg = seg(ctx.lists.tfs.map(t => [t, t]), d.tf, v => { d.tf = v; tfSeg.draw(v); relabel(); touch(); }, { label: "Entry timeframe" });
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
   // date fields redraw themselves after a pick
   const dateInput = (k, label) => {
@@ -150,7 +152,8 @@ export function render(ctx, { id }) {
   const accountField = () => {
     const wrap = h("div", { class: "field" }, h("span", { class: "field__label" }, "Account"));
     const draw = () => wrap.replaceChildren(wrap.firstChild, selectField({ value: d.accountId || "", label: "Account",
-      options: [["", "No account"], ...accs.map(a => [a.id, a.name, "start $" + a.startEquity.toLocaleString("en-US") + " · risk " + a.risk + "%"])],
+      options: [["", "No account"], ...accs.filter(a => a.status !== "archive" || a.id === d.accountId).map(a => [a.id, a.name, "start $" + a.startEquity.toLocaleString("en-US") + " · risk " + a.risk + "%"]),
+        ...accs.filter(a => a.status === "archive" && a.id !== d.accountId).map(a => [a.id, a.name, "archived", true])],
       onchange: v => {
         d.accountId = v || null;
         if (!created && ctx.accounts[d.accountId]) { d.risk = ctx.accounts[d.accountId].risk; riskInput.value = d.risk; }
@@ -194,7 +197,7 @@ export function render(ctx, { id }) {
     const el = slotEls[slot], data = img[slot], loading = !data && d.shots[slot] && !pending.has(slot);
     el.className = "slot" + (data ? " is-filled" : "") + (loading ? " is-loading" : "");
     const btn = (ic, text, fn, aria) => h("button", { type: "button", class: "slot__btn", "aria-label": aria || text, onclick: e => { e.stopPropagation(); select(slot); fn(); } }, icon(ic, "i--16"), text);
-    if (data) el.replaceChildren(h("img", { class: "slot__img", src: data.data, alt: `${SLOT_TITLE[slot]}${d.pair ? ", " + d.pair : ""}`, decoding: "async" }),
+    if (data) el.replaceChildren(h("img", { class: "slot__img", src: data.data, alt: `${title(slot)}${d.pair ? ", " + d.pair : ""}`, decoding: "async" }),
       data.generated ? h("span", { class: "slot__tag", title: "Drawn by Space from the candles; paste a real screenshot over it any time" }, "drawn") : null,
       h("div", { class: "slot__bar" }, btn("expand", "View", () => view(slot)), btn("replace", "Replace", () => pick(slot)), btn("x", "", () => removeShot(slot), "Remove")));
     else if (loading) el.replaceChildren(h("span", { class: "t-small c-2", style: "font-weight: 700" }, "Loading…"), h("span", { class: "slot__progress" }, h("span", { style: "width: 60%" })));
@@ -218,7 +221,7 @@ export function render(ctx, { id }) {
     inp.click();
   }
   const slotGrid = h("div", { class: "slots slots--trade", role: "listbox", "aria-label": "Screenshots" }, SLOTS.map((slot, i) => {
-    labels[slot] = h("span", { class: "t-label", id: "lbl-" + slot }, SLOT_TITLE[slot]);
+    labels[slot] = h("span", { class: "t-label", id: "lbl-" + slot }, title(slot));
     const el = slotEls[slot] = h("div", { class: "slot", id: "slot-" + slot, role: "option", tabIndex: -1, "aria-labelledby": "lbl-" + slot, "aria-selected": "false",
       onclick: () => select(slot),
       onkeydown: e => {
@@ -245,9 +248,9 @@ export function render(ctx, { id }) {
     let i = Math.max(0, have.indexOf(start));
     const im = h("img", { alt: "" }), title = h("span"), thumbs = h("div", { class: "viewer__thumbs" });
     const show = () => {
-      im.src = img[have[i]].data; im.alt = SLOT_TITLE[have[i]];
-      title.textContent = `${SLOT_TITLE[have[i]]}${number() ? ` · #${number()}` : ""}${d.pair ? " " + d.pair : ""}`;
-      thumbs.replaceChildren(...have.map((s, j) => h("button", { class: "viewer__thumb", "aria-current": String(j === i), "aria-label": SLOT_TITLE[s], onclick: () => { i = j; show(); } }, h("img", { src: img[s].data, alt: "" }))));
+      im.src = img[have[i]].data; im.alt = title(have[i]);
+      title.textContent = `${title(have[i])}${number() ? ` · #${number()}` : ""}${d.pair ? " " + d.pair : ""}`;
+      thumbs.replaceChildren(...have.map((s, j) => h("button", { class: "viewer__thumb", "aria-current": String(j === i), "aria-label": title(s), onclick: () => { i = j; show(); } }, h("img", { src: img[s].data, alt: "" }))));
     };
     const close = () => { v.remove(); removeEventListener("keydown", key, true); slotEls[have[i]]?.focus(); };
     const step = k => { i = (i + k + have.length) % have.length; show(); };
@@ -279,9 +282,9 @@ export function render(ctx, { id }) {
       if (auto && !hasPosition() && v.entry != null) {
         const before = Object.fromEntries(["pair", "dir", "tf", "entry", "sl", "tp", "openAt", "closeAt", "open", "close", "rr"].map(k => [k, d[k]]));
         applyRead(v);
-        toast(`Position read from ${SLOT_TITLE[slot]} — check it on the chart`, "", { label: "Undo", run: () => {
+        toast(`Position read from ${title(slot)} — check it on the chart`, "", { label: "Undo", run: () => {
           Object.assign(d, before);
-          dirSeg.draw(d.dir); tfSeg.draw(d.tf); rrInput.value = d.rr === "" || d.rr == null ? "" : d.result === "be" ? d.rr : Math.abs(d.rr);
+          dirSeg.draw(d.dir); tfSeg.draw(d.tf); relabel(); rrInput.value = d.rr === "" || d.rr == null ? "" : d.result === "be" ? d.rr : Math.abs(d.rr);
           touch(); drawChart();
         } });
       } else if (!auto || !hasPosition()) showProposal(v, slot);
@@ -291,7 +294,7 @@ export function render(ctx, { id }) {
   function showProposal(v, slot) {
     const row = (k, val) => h("div", { class: "stat" }, h("span", { class: "stat__v", style: "font-size: 15px" }, val ?? "—"), h("span", { class: "stat__k" }, k));
     proposal.replaceChildren(h("div", { class: "panel", style: "margin-top: 12px" },
-      h("div", { class: "panel__head" }, h("h3", { class: "panel__title" }, `Read from ${SLOT_TITLE[slot]}`), h("span", { class: "t-small c-3" }, v.model.replace("models/", ""))),
+      h("div", { class: "panel__head" }, h("h3", { class: "panel__title" }, `Read from ${title(slot)}`), h("span", { class: "t-small c-3" }, v.model.replace("models/", ""))),
       h("div", { class: "panel__body vstack", style: "gap: 14px" },
         h("div", { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px" },
           row("Pair", v.pair), row("Direction", v.dir && DIR[v.dir]), row("Timeframe", v.tf), row("Entry", v.entry), row("Stop", v.sl), row("Take", v.tp),
@@ -304,7 +307,7 @@ export function render(ctx, { id }) {
   function applyRead(v) {
     if (v.pair) d.pair = v.pair;
     if (v.dir) { d.dir = v.dir; dirSeg.draw(d.dir); }
-    if (v.tf && ctx.lists.tfs.includes(v.tf)) { d.tf = v.tf; tfSeg.draw(d.tf); }
+    if (v.tf && ctx.lists.tfs.includes(v.tf)) { d.tf = v.tf; tfSeg.draw(d.tf); relabel(); }
     for (const k of ["entry", "sl", "tp"]) if (v[k] != null) d[k] = v[k];
     if (okTime(v.openAt)) { d.openAt = v.openAt; d.open = v.openAt.slice(0, 10); }
     if (okTime(v.closeAt)) { d.closeAt = v.closeAt; const c = v.closeAt.slice(0, 10); d.close = c > d.open ? c : null; }

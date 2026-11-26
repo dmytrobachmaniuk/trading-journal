@@ -49,8 +49,8 @@ export const openPanel = (anchor, panel, { label, onclose } = {}) => popover(anc
 // listbox menu: options [[value, label, sub?]]
 export function openMenu(anchor, { options, value, onpick, label }) {
   let idx = Math.max(0, options.findIndex(o => o[0] === value));
-  const items = options.map(([v, l, sub], i) => h("button", {
-    type: "button", class: "menu__opt", role: "option", "aria-selected": String(v === value), tabIndex: -1,
+  const items = options.map(([v, l, sub, off], i) => h("button", {
+    type: "button", class: "menu__opt", role: "option", "aria-selected": String(v === value), tabIndex: -1, disabled: !!off, "aria-disabled": off ? "true" : null,
     onclick: () => { close(); onpick(v); anchor.focus(); }, onmousemove: () => focusAt(i),
   }, h("span", { class: "menu__label" }, l, sub && h("span", { class: "menu__sub" }, sub)), v === value ? icon("check", "i--16") : null));
   const list = h("div", { class: "menu", role: "listbox", "aria-label": label, onkeydown: e => {
