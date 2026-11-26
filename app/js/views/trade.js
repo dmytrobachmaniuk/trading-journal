@@ -300,14 +300,22 @@ export function render(ctx, { id }) {
     const num = (k, key) => text(k, key, { class: "input input--num", inputMode: "decimal",
       oninput: e => { const x = parseFloat(e.target.value.replace(",", ".")); v[key] = isNaN(x) ? null : x; } });
     const time = (k, key) => text(k, key, { type: "datetime-local", value: v[key] || "" });
-    const dirPick = seg([["long", DIR.long], ["short", DIR.short]], v.dir, x => { v.dir = x; dirPick.draw(x); }, { label: "Direction" });
+    // pair, direction and timeframe pick from the app's own lists, like the trade form
+    const pick = (k, key, opts) => {
+      const wrap = h("label", { class: "field", style: "gap: 4px" }, h("span", { class: "field__label" }, k));
+      const draw = () => wrap.replaceChildren(wrap.firstChild, selectField({ value: v[key] ?? "", label: k, small: true, options: opts,
+        onchange: x => { v[key] = x || null; draw(); } }));
+      draw(); return wrap;
+    };
+    const pairs = ctx.lists.pairs.filter(p => p.watch && !p.hidden).map(p => [p.name, p.name]);
+    if (v.pair && !pairs.some(o => o[0] === v.pair)) pairs.push([v.pair, v.pair]);
+    const tfs = ctx.lists.tfs.map(t => [t, t]);
+    if (v.tf && !ctx.lists.tfs.includes(v.tf)) v.tf = null;
     proposal.replaceChildren(h("div", { class: "panel", style: "margin-top: 12px" },
       h("div", { class: "panel__head" }, h("h3", { class: "panel__title" }, `Read from ${title(slot)}`), h("span", { class: "t-small c-3" }, v.model.replace("models/", ""))),
       h("div", { class: "panel__body vstack", style: "gap: 14px" },
-        h("div", { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end" },
-          text("Pair", "pair", { oninput: e => { v.pair = e.target.value.trim().toUpperCase() || null; } }),
-          h("div", { class: "field", style: "gap: 4px" }, h("span", { class: "field__label" }, "Direction"), dirPick),
-          text("Timeframe", "tf", { oninput: e => { v.tf = e.target.value.trim().toUpperCase() || null; } }),
+        h("div", { style: "display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; align-items: end" },
+          pick("Pair", "pair", pairs), pick("Direction", "dir", [["long", DIR.long], ["short", DIR.short]]), pick("Timeframe", "tf", tfs),
           num("Entry", "entry"), num("Stop", "sl"), num("Take", "tp"),
           time("Opened", "openAt"), time("Closed", "closeAt")),
         h("div", { class: "hstack" },
