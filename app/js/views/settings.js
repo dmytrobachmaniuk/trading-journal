@@ -72,20 +72,40 @@ function integrations() {
   const box = h("div", { class: "vstack", style: "gap: 16px" }, h("p", { class: "t-small c-3" }, "Loading…"));
   getKeys().then(k => {
     const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+    // like repository secrets: a saved key is never shown again, only replaced (Update) or removed
     const card = (title, about, fields, done) => {
-      const v = Object.fromEntries(fields.map(f => [f.key, k[f.key] || ""]));
-      const ok = done(k);
-      return h("section", { class: "icard" },
-        h("div", { class: "icard__head" }, h("h3", { class: "icard__title" }, title),
-          h("span", { class: "badge " + (ok ? "badge--live" : "badge--notstarted") }, ok ? "Connected" : "Not set")),
-        h("p", { class: "t-small c-2", style: "margin: 0" }, ...[about].flat()),
-        ...fields.map(f => h("label", { class: "field" }, h("span", { class: "field__label" }, f.label),
-          h("span", { class: "input-wrap input-wrap--sm" }, h("input", { class: "input", type: f.type || "password", value: v[f.key], placeholder: f.ph || "", autocomplete: "off", spellcheck: false, oninput: e => v[f.key] = e.target.value.trim() })))),
-        h("div", { class: "icard__foot" }, h("button", { class: "btn btn--secondary btn--sm", onclick: () => {
-          Object.assign(k, v); saveKeys({ ...k });
-          if ("gemini" in v) try { localStorage.removeItem("gemini-model-v2"); localStorage.removeItem("gemini-models-v2"); localStorage.removeItem("gemini-no-free"); } catch {}
-          toast(title + " saved");
-        } }, "Save")));
+      const el = h("section", { class: "icard" });
+      const draw = (editing = false) => {
+        const ok = done(k), v = {};
+        const head = h("div", { class: "icard__head" }, h("h3", { class: "icard__title" }, title),
+          h("span", { class: "badge " + (ok ? "badge--live" : "badge--notstarted") }, ok ? "Connected" : "Not set"));
+        const intro = h("p", { class: "t-small c-2", style: "margin: 0" }, ...[about].flat());
+        if (!editing) {
+          const saved = fields.filter(f => k[f.key]).map(f => f.type === "email" ? k[f.key] : f.label + " saved").join(" · ");
+          el.replaceChildren(head, intro, saved ? h("p", { class: "t-small c-3", style: "margin: 0" }, saved) : null,
+            h("div", { class: "icard__foot" },
+              h("button", { class: "btn btn--secondary btn--sm", onclick: () => draw(true) }, ok ? "Update" : "Connect"),
+              fields.some(f => k[f.key]) ? h("button", { class: "btn btn--quiet btn--sm", style: "color: var(--danger)", onclick: () => {
+                if (!confirm(`Remove the ${title} keys? Features that use them stop until you connect again.`)) return;
+                fields.forEach(f => delete k[f.key]); saveKeys({ ...k }); toast(title + " removed"); draw();
+              } }, "Remove") : null));
+          return;
+        }
+        const inputs = fields.map(f => h("label", { class: "field" }, h("span", { class: "field__label" }, f.label),
+          h("span", { class: "input-wrap input-wrap--sm" }, h("input", { class: "input", type: f.type || "password", value: "",
+            placeholder: k[f.key] ? "Leave empty to keep the saved one" : f.ph || "", autocomplete: "off", spellcheck: false, oninput: e => v[f.key] = e.target.value.trim() }))));
+        el.replaceChildren(head, intro, ...inputs, h("div", { class: "icard__foot" },
+          h("button", { class: "btn btn--primary btn--sm", onclick: () => {
+            const next = { ...k, ...Object.fromEntries(Object.entries(v).filter(([, x]) => x)) };
+            if (!fields.every(f => next[f.key] || f.ph === "optional")) return toast("Fill in every field", "err");
+            Object.assign(k, next); saveKeys({ ...k });
+            if (fields.some(f => f.key === "gemini")) try { localStorage.removeItem("gemini-model-v2"); localStorage.removeItem("gemini-models-v2"); localStorage.removeItem("gemini-no-free"); } catch {}
+            toast(title + " saved"); draw();
+          } }, "Save"),
+          h("button", { class: "btn btn--quiet btn--sm", onclick: () => draw() }, "Cancel")));
+        inputs[0].querySelector("input").focus();
+      };
+      draw(); return el;
     };
     box.replaceChildren(
       card("Gemini", ["Reads entry, stop and take from a screenshot. Free key at ", link("https://aistudio.google.com/apikey", "aistudio.google.com/apikey"), "."],
