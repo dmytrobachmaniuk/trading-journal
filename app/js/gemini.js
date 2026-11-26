@@ -8,10 +8,11 @@ Read it and return:
 - timeframe: one of M1, M5, M15, M30, H1, H4, D1, read from the chart header or the spacing of the time axis, or null
 - direction: "long" if the target zone is above the entry, "short" if below
 - entry: the line between the two zones (often a dashed line), read from its label or the right price axis
-- take_profit: the FAR edge of the target zone (green or blue tint, the one with the "Target" label)
-- stop_loss: the FAR edge of the stop zone (red or grey tint, the one with the "Stop" label)
+- upper_price, lower_price: the top edge of the upper zone and the bottom edge of the lower zone.
   The coloured price labels on the right axis at the zone edges are the most reliable source; ignore the
-  last-price label of the current candle. Check: for a long take_profit > entry > stop_loss, for a short the reverse.
+  last-price label of the current candle.
+- upper_color, lower_color: the tint of each zone, one word: green, teal, red, pink, orange, blue, grey, purple, other
+- take_profit, stop_loss: your best guess of which edge is the target ("Target" label) and which the stop ("Stop" label)
 - open_time, close_time: where the position box starts and ends on the time axis, as "YYYY-MM-DDTHH:MM";
   take the year and month from the screenshot header date when the axis shows only days
 Use null for anything you cannot read. Do not guess prices that are not visible.`;
@@ -22,9 +23,11 @@ const SCHEMA = {
     symbol: { type: "STRING", nullable: true }, timeframe: { type: "STRING", nullable: true },
     direction: { type: "STRING", enum: ["long", "short"], nullable: true },
     entry: { type: "NUMBER", nullable: true }, stop_loss: { type: "NUMBER", nullable: true }, take_profit: { type: "NUMBER", nullable: true },
+    upper_price: { type: "NUMBER", nullable: true }, lower_price: { type: "NUMBER", nullable: true },
+    upper_color: { type: "STRING", nullable: true }, lower_color: { type: "STRING", nullable: true },
     open_time: { type: "STRING", nullable: true }, close_time: { type: "STRING", nullable: true },
   },
-  required: ["symbol", "timeframe", "direction", "entry", "stop_loss", "take_profit", "open_time", "close_time"],
+  required: ["symbol", "timeframe", "direction", "entry", "stop_loss", "take_profit", "upper_price", "lower_price", "upper_color", "lower_color", "open_time", "close_time"],
 };
 
 const PAIR = { XAUUSD: "XAU", GOLD: "XAU", NAS100: "US100", NDX100: "US100", US100: "US100", USTEC: "US100", NQ: "US100",
@@ -86,11 +89,9 @@ export async function readScreenshot(dataUrl, key, onStep) {
         try { localStorage.setItem("gemini-model-v2", name); } catch {}
         const j = await r.json();
         const v = JSON.parse(j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}");
-        // when the prices sit on both sides of the entry, they decide the direction, not the colours
-        if (v.entry != null && v.stop_loss != null && v.take_profit != null && (v.take_profit > v.entry) !== (v.stop_loss > v.entry))
-          v.direction = v.take_profit > v.entry ? "long" : "short";
         return { pair: toPair(v.symbol), symbol: v.symbol, tf: v.timeframe?.toUpperCase() || null, dir: v.direction || null,
-          entry: v.entry ?? null, sl: v.stop_loss ?? null, tp: v.take_profit ?? null, openAt: v.open_time || null, closeAt: v.close_time || null, model: name };
+          entry: v.entry ?? null, sl: v.stop_loss ?? null, tp: v.take_profit ?? null, openAt: v.open_time || null, closeAt: v.close_time || null, model: name,
+          upper: v.upper_price ?? null, lower: v.lower_price ?? null, upperColor: v.upper_color?.toLowerCase() || null, lowerColor: v.lower_color?.toLowerCase() || null };
       }
       lastStatus = r.status;
       if (r.status === 401 || r.status === 403) throw new Error("Gemini key was rejected");

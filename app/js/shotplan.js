@@ -6,8 +6,8 @@ export const SLOTS = ["exit", "htf", "ltf"];
 export const UP = { M1: "M5", M5: "M15", M15: "H1", M30: "H4", H1: "H4", H4: "D1", D1: "W1" };
 // slots: the trade on its own timeframe, then one and two steps up
 export const slotTf = (tf, slot) => !TF_MIN[tf] ? null : slot === "exit" ? tf : slot === "htf" ? UP[tf] || tf : UP[UP[tf] || tf] || UP[tf] || tf;
-const FALLBACK = { exit: "Entry TF", htf: "Higher TF", ltf: "Higher TF +2" };
-export const slotTitle = (slot, tf) => { const t = slotTf(tf, slot); return !t ? FALLBACK[slot] : slot === "exit" ? `${t} · entry` : t; };
+const TITLE = { exit: "Execution TF", htf: "+1 TF · idea", ltf: "+2 TF · idea" };
+export const slotTitle = slot => TITLE[slot];
 export const hasPosition = t => !!(t.pair && t.open && t.entry != null && (t.sl != null || t.tp != null));
 export const emptySlots = t => SLOTS.filter(s => !t.shots?.[s]);
 

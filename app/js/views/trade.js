@@ -5,6 +5,7 @@ import { getCandles, wallToSec, secToWall, TF_MIN } from "../candles.js";
 import { readScreenshot } from "../gemini.js";
 import { compress, imageFrom } from "../images.js";
 import { slotTitle } from "../shotplan.js";
+import { byColour, byCandles, levelsFor } from "../levels.js";
 import { dropdown, selectField, dateField } from "../controls.js";
 import { allNews, tradeNews, covered, newsPrefs, IMPACT } from "../news.js";
 
@@ -56,8 +57,7 @@ export function render(ctx, { id }) {
   const pending = new Set(); // slots changed before a new trade first became valid
   let created = !!existing, sel = SLOTS.find(s => !d.shots[s]) || null, timer = null, saveSeq = 0;
 
-  const title = slot => slotTitle(slot, d.tf);
-  const relabel = () => SLOTS.forEach(s => labels[s] && (labels[s].textContent = title(s)));
+  const title = slotTitle;
   const root = h("div", { class: "trade-page" });
   const status = h("span", { class: "autosave", role: "status" });
   const hero = h("section", { class: "trade-hero" });
@@ -138,7 +138,7 @@ export function render(ctx, { id }) {
   };
   redraws.push(drawRR); drawRR();
   const riskInput = h("input", { class: "input input--num", inputMode: "decimal", value: d.risk, "aria-label": "Risk", oninput: e => set("risk", +e.target.value.replace(",", "."), 450) });
-  const tfSeg = seg(ctx.lists.tfs.map(t => [t, t]), d.tf, v => { d.tf = v; tfSeg.draw(v); relabel(); touch(); }, { label: "Entry timeframe" });
+  const tfSeg = seg(ctx.lists.tfs.map(t => [t, t]), d.tf, v => { d.tf = v; tfSeg.draw(v); touch(); }, { label: "Entry timeframe" });
   const accs = Object.values(ctx.accounts).sort((a, b) => a.name.localeCompare(b.name));
   // date fields redraw themselves after a pick
   const dateInput = (k, label) => {
@@ -278,13 +278,13 @@ export function render(ctx, { id }) {
     if (!keys.gemini) { if (!auto) toast("Add your Gemini key in Settings → Integrations", "err"); return; }
     readBtn.setAttribute("aria-busy", "true"); readBtn.replaceChildren(h("span", { class: "spin" }), "Reading…");
     try {
-      const v = await readScreenshot(img[slot].data, keys.gemini, (i, n) => readBtn.replaceChildren(h("span", { class: "spin" }), n > 1 ? `Reading… ${i}/${n}` : "Reading…"));
+      const v = await settleLevels(await readScreenshot(img[slot].data, keys.gemini, (i, n) => readBtn.replaceChildren(h("span", { class: "spin" }), n > 1 ? `Reading… ${i}/${n}` : "Reading…")));
       if (auto && !hasPosition() && v.entry != null) {
         const before = Object.fromEntries(["pair", "dir", "tf", "entry", "sl", "tp", "openAt", "closeAt", "open", "close", "rr"].map(k => [k, d[k]]));
         applyRead(v);
         toast(`Position read from ${title(slot)} — check it on the chart`, "", { label: "Undo", run: () => {
           Object.assign(d, before);
-          dirSeg.draw(d.dir); tfSeg.draw(d.tf); relabel(); rrInput.value = d.rr === "" || d.rr == null ? "" : d.result === "be" ? d.rr : Math.abs(d.rr);
+          dirSeg.draw(d.dir); tfSeg.draw(d.tf); rrInput.value = d.rr === "" || d.rr == null ? "" : d.result === "be" ? d.rr : Math.abs(d.rr);
           touch(); drawChart();
         } });
       } else if (!auto || !hasPosition()) showProposal(v, slot);
@@ -307,17 +307,32 @@ export function render(ctx, { id }) {
   function applyRead(v) {
     if (v.pair) d.pair = v.pair;
     if (v.dir) { d.dir = v.dir; dirSeg.draw(d.dir); }
-    if (v.tf && ctx.lists.tfs.includes(v.tf)) { d.tf = v.tf; tfSeg.draw(d.tf); relabel(); }
+    if (v.tf && ctx.lists.tfs.includes(v.tf)) { d.tf = v.tf; tfSeg.draw(d.tf); }
     for (const k of ["entry", "sl", "tp"]) if (v[k] != null) d[k] = v[k];
     if (okTime(v.openAt)) { d.openAt = v.openAt; d.open = v.openAt.slice(0, 10); }
     if (okTime(v.closeAt)) { d.closeAt = v.closeAt; const c = v.closeAt.slice(0, 10); d.close = c > d.open ? c : null; }
-    // planned RR from the drawn position, unless the broker already gave the real result
+    planRR(); touch(); drawChart();
+  }
+  // planned RR from the drawn position, unless the broker already gave the real result
+  function planRR() {
     if (d.pnl == null && d.entry != null && d.sl != null && d.tp != null && d.entry !== d.sl) {
       const reward = Math.abs(d.tp - d.entry) / Math.abs(d.entry - d.sl);
       if (d.result === "win") d.rr = +reward.toFixed(2); else if (d.result === "lose" && d.rr === "") d.rr = -1;
       rrInput.value = d.rr === "" ? "" : Math.abs(d.rr);
     }
-    touch(); drawChart();
+  }
+  // Gemini mixes up the zones: the script decides by the zone colours, then by which edge the
+  // candles touched first together with the trade's result; Gemini's own guess is the last resort
+  async function settleLevels(v) {
+    if (v.entry == null || v.upper == null || v.lower == null || !(v.upper > v.entry && v.lower < v.entry)) return v;
+    let dir = byColour(v);
+    if (!dir && v.pair && (v.openAt || d.openAt)) try {
+      const tf = v.tf && TF_MIN[v.tf] ? v.tf : "M15", step = TF_MIN[tf] * 60, from = wallToSec(v.openAt || d.openAt);
+      const now = Math.floor(Date.now() / 1000) - new Date().getTimezoneOffset() * 60;
+      const bars = await getCandles({ pair: v.pair, tf, from, to: Math.min(from + 400 * step, now), keys: await getKeys(), near: v.entry });
+      dir = byCandles(v, bars, from, d.result);
+    } catch {}
+    return dir ? { ...v, dir, ...levelsFor(dir, v) } : v;
   }
 
   // ---------- chart: the fixed position over real candles, timeframes and drawing tools ----------
