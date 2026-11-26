@@ -1,6 +1,6 @@
 // Cache first, refresh in the background: repeat opens never wait on the network.
 // Data sync is Firestore's job (IndexedDB cache), not this worker's.
-const CACHE = "space-v53";
+const CACHE = "space-v54";
 const SHELL = ["/", "/index.html", "/app.css", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png",
   "/js/main.js", "/js/env.js", "/js/db.js", "/js/config.js", "/js/calc.js", "/js/ui.js", "/js/charts.js", "/js/images.js",
   "/js/views/journal.js", "/js/views/trade.js", "/js/views/stats.js", "/js/views/accounts.js", "/js/views/settings.js", "/js/controls.js", "/js/chart.js", "/js/candles.js", "/js/gemini.js", "/js/autoshots.js", "/js/shotplan.js", "/js/levels.js", "/js/news.js", "/js/alerts.js", "/js/views/news.js", "/js/icons.js", "/js/strategymodel.js", "/js/views/strategy.js"];

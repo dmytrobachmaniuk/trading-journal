@@ -291,14 +291,25 @@ export function render(ctx, { id }) {
     } catch (e) { toast(e.message, "err"); }
     finally { readBtn.removeAttribute("aria-busy"); readBtn.replaceChildren(icon("star", "i--16"), "Read with Gemini"); }
   }
+  // every read value can be corrected before it is applied
   function showProposal(v, slot) {
-    const row = (k, val) => h("div", { class: "stat" }, h("span", { class: "stat__v", style: "font-size: 15px" }, val ?? "—"), h("span", { class: "stat__k" }, k));
+    v = { ...v };
+    const box = (k, el) => h("label", { class: "field", style: "gap: 4px" }, h("span", { class: "field__label" }, k), h("div", { class: "input-wrap input-wrap--sm" }, el));
+    const text = (k, key, attrs = {}) => box(k, h("input", { class: "input", value: v[key] ?? "", "aria-label": k, ...attrs,
+      oninput: e => { v[key] = e.target.value.trim() || null; } }));
+    const num = (k, key) => text(k, key, { class: "input input--num", inputMode: "decimal",
+      oninput: e => { const x = parseFloat(e.target.value.replace(",", ".")); v[key] = isNaN(x) ? null : x; } });
+    const time = (k, key) => text(k, key, { type: "datetime-local", value: v[key] || "" });
+    const dirPick = seg([["long", DIR.long], ["short", DIR.short]], v.dir, x => { v.dir = x; dirPick.draw(x); }, { label: "Direction" });
     proposal.replaceChildren(h("div", { class: "panel", style: "margin-top: 12px" },
       h("div", { class: "panel__head" }, h("h3", { class: "panel__title" }, `Read from ${title(slot)}`), h("span", { class: "t-small c-3" }, v.model.replace("models/", ""))),
       h("div", { class: "panel__body vstack", style: "gap: 14px" },
-        h("div", { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px" },
-          row("Pair", v.pair), row("Direction", v.dir && DIR[v.dir]), row("Timeframe", v.tf), row("Entry", v.entry), row("Stop", v.sl), row("Take", v.tp),
-          row("Opened", v.openAt?.replace("T", " ")), row("Closed", v.closeAt?.replace("T", " "))),
+        h("div", { style: "display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; align-items: end" },
+          text("Pair", "pair", { oninput: e => { v.pair = e.target.value.trim().toUpperCase() || null; } }),
+          h("div", { class: "field", style: "gap: 4px" }, h("span", { class: "field__label" }, "Direction"), dirPick),
+          text("Timeframe", "tf", { oninput: e => { v.tf = e.target.value.trim().toUpperCase() || null; } }),
+          num("Entry", "entry"), num("Stop", "sl"), num("Take", "tp"),
+          time("Opened", "openAt"), time("Closed", "closeAt")),
         h("div", { class: "hstack" },
           h("button", { class: "btn btn--primary", onclick: () => { applyRead(v); proposal.replaceChildren(); } }, icon("check"), "Apply"),
           h("button", { class: "btn btn--quiet", onclick: () => proposal.replaceChildren() }, "Dismiss")))));
